@@ -1,7 +1,7 @@
 import {AccessDeniedErrorResponse} from '../status'
 import type {Context} from '../context'
 import type {OpenIdClientMiddleware, ProxyParams} from './types'
-import {executeRequest, pathsMatch, sendJsonResponse} from './util'
+import {executeRequest, sendJsonResponse} from './util'
 
 export const proxyMiddleware = (
     proxyParameters: ProxyParams
@@ -16,8 +16,11 @@ export const proxyMiddleware = (
         client
     } = proxyParameters
     const {status_code: accessDeniedStatusCode} = AccessDeniedErrorResponse
+    const proxyPath = pathname.trim().replace(/\/$/, '')
+    const route = proxyPath.toLowerCase()
     return async (ctx: Context): Promise<Context> => {
-        if (pathsMatch(ctx.url, pathname)) {
+        const requestPath = ctx.url.pathname?.toLowerCase()
+        if (requestPath === route || requestPath?.startsWith(`${route}/`)) {
             if (!ctx.sessionId) {
                 sendJsonResponse(
                     accessDeniedStatusCode,
@@ -82,7 +85,7 @@ export const proxyMiddleware = (
                 excludeCookie,
                 excludeOriginHeaders,
                 host,
-                pathname,
+                pathname: proxyPath,
                 ctx,
                 method: String(ctx.req.method)
             })
