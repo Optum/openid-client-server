@@ -11,9 +11,10 @@
 	"dependencies": {
 		"dotenv": "^8.2.0",
 		"serve-handler": "^6.1.2",
-		"typescript": "^3.8.3"
+		"typescript": "^5.9.3"
 	},
 	"devDependencies": {
-		"@types/serve-handler": "^6.1.0"
+		"@types/serve-handler": "^6.1.0",
+		"rimraf": "^6.1.4"
 	}
 }

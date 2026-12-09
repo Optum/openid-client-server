@@ -13,19 +13,14 @@
 	"dependencies": {
 		"dotenv": "^16.0.3",
 		"isomorphic-unfetch": "^3.1.0",
-		"next": "^12.2.6",
-		"react": "^18.0.1",
-		"react-dom": "^18.0.1"
+		"next": "^16.5.1",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
 	},
 	"devDependencies": {
-		"@types/react": "^18.0.25",
+		"@types/react": "^19.3.3",
 		"cross-env": "^7.0.3",
-		"rimraf": "^3.0.2",
-		"typescript": "^4.3.2"
-	},
-	"resolutions": {
-		"loader-utils": "2.0.3",
-		"shell-quote": "1.7.3",
-		"terser": "4.8.1"
+		"rimraf": "^6.1.4",
+		"typescript": "^5.9.3"
 	}
 }
