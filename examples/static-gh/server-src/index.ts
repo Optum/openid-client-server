@@ -1,6 +1,6 @@
 require('dotenv').config()
 
-import {IncomingMessage, ServerResponse, createServer} from 'http'
+import {IncomingMessage, ServerResponse} from 'http'
 import {clientServer} from '../../../src'
 import handle from 'serve-handler'
 

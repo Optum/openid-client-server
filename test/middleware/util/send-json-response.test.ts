@@ -17,8 +17,10 @@ test('sendJsonResponse should set location as expected', t => {
     sendJsonResponse(testStatus, testObject, resStub)
 
     t.is(resStub.writeHead.args[0][0], testStatus)
-    t.is(resStub.writeHead.args[0][1]?.['Content-Type'], testContentType)
-    t.is(resStub.writeHead.args[0][1]?.['Content-Length'], testContentLength)
+    t.deepEqual(resStub.writeHead.args[0][1], {
+        'Content-Type': testContentType,
+        'Content-Length': testContentLength
+    })
     t.true(resStub.end.calledOnce)
     t.is(resStub.end.args[0][0], testPayload)
 })

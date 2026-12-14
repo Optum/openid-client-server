@@ -22,7 +22,7 @@ test('ensureCookies should create a sessionId with a length of 128', t => {
 
     const setHeaderStub = sinon
         .stub(http.OutgoingMessage.prototype, 'setHeader')
-        .returns()
+        .returnsThis()
 
     const sessionStub = stubInterface<SessionOptions>()
     sessionStub.sameSite = true

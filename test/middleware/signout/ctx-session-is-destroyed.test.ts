@@ -5,7 +5,7 @@ import type {IdTokenClaims} from 'openid-client'
 import type {Logger} from 'pino'
 import crs from 'crypto-random-string'
 import test from 'ava'
-import {v4 as uuid} from 'uuid'
+import {randomUUID} from 'node:crypto'
 import * as util from '../../../src/middleware/util'
 
 import type {Session, SessionStore} from '../../../src/session'
@@ -18,7 +18,7 @@ const redirectStub = sinon.stub(util, 'redirectResponse')
 
 test('signOutMiddleware should destroy session when found in ctx.sessionId', async t => {
     const {signOutPath} = testOptions.clientServerOptions
-    const testSessionId = uuid()
+    const testSessionId = randomUUID()
     const testSessionState = crs({
         length: 10
     })
