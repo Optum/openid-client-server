@@ -749,11 +749,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@optum/openid-client-server@workspace:."
   dependencies:
-    "@types/cookies": "npm:^0.7.4"
+    "@types/cookies": "npm:^0.9.2"
     "@types/jsonwebtoken": "npm:^9.0.1"
     "@types/ms": "npm:^0.7.31"
     "@types/node": "npm:^22.0.0"
-    "@types/node-fetch": "npm:^2.5.5"
+    "@types/node-fetch": "npm:^2.6.13"
     "@types/qs": "npm:^6.9.1"
     ava: "npm:^8.6.0"
     cookies: "npm:^0.9.2"
@@ -902,15 +902,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/cookies@npm:^0.7.4":
-  version: 0.7.7
-  resolution: "@types/cookies@npm:0.7.7"
+"@types/cookies@npm:^0.9.2":
+  version: 0.9.2
+  resolution: "@types/cookies@npm:0.9.2"
   dependencies:
     "@types/connect": "npm:*"
     "@types/express": "npm:*"
     "@types/keygrip": "npm:*"
     "@types/node": "npm:*"
-  checksum: 10c0/259883abcd884da8ca9c58b91c402aa04e78ea7a0fa6772d4951c44e0868a3722a6fff54c0ac796002affc0e5b18f374213b2d4904b4e5c7f0d78a7368c14242
+  checksum: 10c0/75f00c83d50998b610d4fe2ddb2544fde7eb6dc683f5e68831a4ecb458b465260b8e2df4e369880a67c5b946558322c4627403781eb076ff72ca16c7ab8c47dd
   languageName: node
   linkType: hard
 
@@ -944,16 +944,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/jsonwebtoken@npm:^9.0.1":
-  version: 9.0.1
-  resolution: "@types/jsonwebtoken@npm:9.0.1"
-  dependencies:
-    "@types/node": "npm:*"
-  checksum: 10c0/e603f206c91dac01f23096c6d2aaba014ab60357fc270afef4c68449c335643d76dc1c21cc6464c89d0fb8f7e471d14a03a4ffb13b62d7133c97f61e75d2fcdd
-  languageName: node
-  linkType: hard
-
-"@types/jsonwebtoken@npm:^9.0.4":
+"@types/jsonwebtoken@npm:^9.0.1, @types/jsonwebtoken@npm:^9.0.4":
   version: 9.0.10
   resolution: "@types/jsonwebtoken@npm:9.0.10"
   dependencies:
@@ -991,13 +982,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node-fetch@npm:^2.5.5":
-  version: 2.6.2
-  resolution: "@types/node-fetch@npm:2.6.2"
+"@types/node-fetch@npm:^2.6.13":
+  version: 2.6.13
+  resolution: "@types/node-fetch@npm:2.6.13"
   dependencies:
     "@types/node": "npm:*"
-    form-data: "npm:^3.0.0"
-  checksum: 10c0/bd2ce7621905f9d80cd2fbe003d32a8d304f4aa53c12eb01a498255a1fc570d82216cff9a7ed38ff32570c78e46c924a8e23187a011ecfcfec4c530c7bdecdbb
+    form-data: "npm:^4.0.4"
+  checksum: 10c0/6313c89f62c50bd0513a6839cdff0a06727ac5495ccbb2eeda51bb2bbbc4f3c0a76c0393a491b7610af703d3d2deb6cf60e37e59c81ceeca803ffde745dbf309
   languageName: node
   linkType: hard
 
@@ -1041,9 +1032,9 @@ __metadata:
   linkType: hard
 
 "@types/qs@npm:*, @types/qs@npm:^6.9.1":
-  version: 6.9.7
-  resolution: "@types/qs@npm:6.9.7"
-  checksum: 10c0/157eb05f4c75790b0ebdcf7b0547ff117feabc8cda03c3cac3d3ea82bb19a1912e76a411df3eb0bdd01026a9770f07bc0e7e3fbe39ebb31c1be4564c16be35f1
+  version: 6.15.1
+  resolution: "@types/qs@npm:6.15.1"
+  checksum: 10c0/1dfdbcb4cf2a8f66d57f0b9a9fe6b1c7091cb816687b6698c1351eaf31f62e412cea9b7453a9637b570cd5fad8dced527e5a9e69b4fcc6e318daacd8b749f094
   languageName: node
   linkType: hard
 
@@ -2485,16 +2476,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"form-data@npm:^3.0.0":
-  version: 3.0.6
-  resolution: "form-data@npm:3.0.6"
+"form-data@npm:^4.0.4":
+  version: 4.0.7
+  resolution: "form-data@npm:4.0.7"
   dependencies:
     asynckit: "npm:^0.4.0"
     combined-stream: "npm:^1.0.8"
     es-set-tostringtag: "npm:^2.1.0"
     hasown: "npm:^2.0.4"
     mime-types: "npm:^2.1.35"
-  checksum: 10c0/b89e0c36f84aa5e313e32bcb53a2f47cc24d16a641efba8191cdc46827828850093e17a9948c9d7867dacf65b7865bdfcee9d05b4a41f643338b75463e42b0ff
+  checksum: 10c0/602389fbafbd6375ca67970d29869b2c2a5624e4329d65e59d62d5e8d5d5ff2752694c8ad4ffdb768cf7110b0eee95c6c181d907b7d58a94151db93229d0efdb
   languageName: node
   linkType: hard
 
@@ -3523,10 +3514,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mergee@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "mergee@npm:1.0.0"
-  checksum: 10c0/f8ef74b120e87cb5328ddf641518cdf8d73dc7e32e7b4c67021dcf2bcbd3b00dc79935671818b5e5e9ead68a9777dec0938d9dd8f31d538cfc92edf7afaf8a2f
+"mergee@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "mergee@npm:1.0.1"
+  checksum: 10c0/5f23b833763481b1646f479ac094c6456359f4dab4992129bc90383066c36fec6d8d27b1fb08e42575cd14639332416179e657cc05b39d9f940ad1517b64fdb3
   languageName: node
   linkType: hard
 
@@ -3604,11 +3595,11 @@ __metadata:
   linkType: hard
 
 "mock-http@npm:^1.0.2":
-  version: 1.1.0
-  resolution: "mock-http@npm:1.1.0"
+  version: 1.1.1
+  resolution: "mock-http@npm:1.1.1"
   dependencies:
-    mergee: "npm:^1.0.0"
-  checksum: 10c0/5aaa1f4822bd6abe4ccb5c924449a353859aaf79a09a126f828456a27686ed43ab44f1f5b8a3dda9325c6c35b7c4fcbabd634ffe30f4619d89bd902d9cb01c1f
+    mergee: "npm:^1.0.1"
+  checksum: 10c0/460db10d33a32ebdd27a88b74ba1c450d2d1a9812a86947c52128b2f7ea304f04cd6d763ea007b1411da0a0dc41af9d2be4dbaffb298ca02f8dbbddfa29acc24
   languageName: node
   linkType: hard
 
@@ -4386,12 +4377,12 @@ __metadata:
   linkType: hard
 
 "qs@npm:^6.17.1":
-  version: 6.17.1
-  resolution: "qs@npm:6.17.1"
+  version: 6.17.2
+  resolution: "qs@npm:6.17.2"
   dependencies:
     es-define-property: "npm:^1.0.1"
     side-channel: "npm:^1.1.1"
-  checksum: 10c0/55f09dd0282fda70ce9475719158f910f2214477b95aa7284675fb9977c9cdae89fb495423399227331de76766703aaa71372e96cded05046e21713c033e885d
+  checksum: 10c0/37133d66ea408180b7405cb6d58c9670f1711a83c26f695ef0b1fe516ff970ca4580c6cbdaf8f137f2e81353334b51763cb85f0823ff62efbcceb834fa4329be
   languageName: node
   linkType: hard
 
