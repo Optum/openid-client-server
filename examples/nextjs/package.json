@@ -21,6 +21,6 @@
 		"@types/react": "^19.3.3",
 		"cross-env": "^10.1.0",
 		"rimraf": "^6.1.5",
-		"typescript": "^5.9.3"
+		"typescript": "^7.0.2"
 	}
 }
