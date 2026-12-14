@@ -1,6 +1,7 @@
 name: Node.js Package
 
 on:
+  pull_request:
   release:
     types: [created]
 
@@ -12,11 +13,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
-      - run: npx --yes yarn@1.22.22 install --frozen-lockfile
+      - run: npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable
       - run: npm test
       - run: npm run type-check
 
   publish-npm:
+    if: github.event_name == 'release'
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +27,7 @@ jobs:
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org/
-      - run: npx --yes yarn@1.22.22 install --frozen-lockfile
+      - run: npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable
       - run: npm run build
       - run: npm publish
         env:
