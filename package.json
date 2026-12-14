@@ -35,7 +35,7 @@
     ],
     "dependencies": {
         "cookies": "^0.9.2",
-        "crypto-random-string": "^3.1.0",
+        "crypto-random-string": "^6.0.0",
         "jsonwebtoken": "^9.0.3",
         "jwks-rsa": "^3.2.2",
         "ms": "^2.1.3",

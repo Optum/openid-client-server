@@ -757,7 +757,7 @@ __metadata:
     "@types/qs": "npm:^6.9.1"
     ava: "npm:^8.6.0"
     cookies: "npm:^0.9.2"
-    crypto-random-string: "npm:^3.1.0"
+    crypto-random-string: "npm:^6.0.0"
     dotenv: "npm:^18.0.10"
     husky: "npm:^4.2.5"
     jsonwebtoken: "npm:^9.0.3"
@@ -2031,12 +2031,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"crypto-random-string@npm:^3.1.0":
-  version: 3.3.1
-  resolution: "crypto-random-string@npm:3.3.1"
+"crypto-random-string@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "crypto-random-string@npm:6.0.0"
   dependencies:
-    type-fest: "npm:^0.8.1"
-  checksum: 10c0/f0c8d1fdab9e7c4e94e1c2184e4836833c4eabc81feab6b0d4d324f3956ab6fb20a6d05bda72c312369a89d61335569274144a1475a8e32f708f4d4e9f859278
+    type-fest: "npm:^5.8.0"
+    uint8array-extras: "npm:^1.5.0"
+  checksum: 10c0/25ac0bb0745aa388bd0006306c5457c07dddad3ae1e208c2669baedc89be025f250f7b48ab250cb342225f7b6ed52b21070dff57a6fd45f94d1b325d363193cb
   languageName: node
   linkType: hard
 
@@ -5052,6 +5053,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tagged-tag@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "tagged-tag@npm:1.0.0"
+  checksum: 10c0/91d25c9ffb86a91f20522cefb2cbec9b64caa1febe27ad0df52f08993ff60888022d771e868e6416cf2e72dab68449d2139e8709ba009b74c6c7ecd4000048d1
+  languageName: node
+  linkType: hard
+
 "tar@npm:8.1.5":
   version: 8.1.5
   resolution: "tar@npm:8.1.5"
@@ -5197,7 +5205,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"type-fest@npm:^0.8.0, type-fest@npm:^0.8.1":
+"type-fest@npm:^0.8.0":
   version: 0.8.1
   resolution: "type-fest@npm:0.8.1"
   checksum: 10c0/dffbb99329da2aa840f506d376c863bd55f5636f4741ad6e65e82f5ce47e6914108f44f340a0b74009b0cb5d09d6752ae83203e53e98b1192cf80ecee5651636
@@ -5208,6 +5216,15 @@ __metadata:
   version: 2.19.0
   resolution: "type-fest@npm:2.19.0"
   checksum: 10c0/a5a7ecf2e654251613218c215c7493574594951c08e52ab9881c9df6a6da0aeca7528c213c622bc374b4e0cb5c443aa3ab758da4e3c959783ce884c3194e12cb
+  languageName: node
+  linkType: hard
+
+"type-fest@npm:^5.8.0":
+  version: 5.10.0
+  resolution: "type-fest@npm:5.10.0"
+  dependencies:
+    tagged-tag: "npm:^1.0.0"
+  checksum: 10c0/313c5d0e37a3f1cc82e942f3228f897623c8b54a63a8a95532d0c2c21ab200793caa70bd8904a83fd713eb28d87ba32468b09b345ef6efa25cecb345b467226f
   languageName: node
   linkType: hard
 
@@ -5359,6 +5376,13 @@ __metadata:
   bin:
     tsc: bin/tsc
   checksum: 10c0/6b3cdc369cd829d46e00734ea64233ee84419c2825ad8fe408915adde77abced4b7a2401f7eed517d54a7a4f5d1c1869753cb99018df1c2159c761d9f33483a6
+  languageName: node
+  linkType: hard
+
+"uint8array-extras@npm:^1.5.0":
+  version: 1.6.0
+  resolution: "uint8array-extras@npm:1.6.0"
+  checksum: 10c0/d53177c025ebea31af1e445abd474027b66341a56f207f352a5a486aa1d492e228bbc883dc4a51ea8358bb88d60a019351e20a92dd17c2ef8326e29fbad57127
   languageName: node
   linkType: hard
 
