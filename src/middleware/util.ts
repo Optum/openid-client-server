@@ -113,7 +113,10 @@ export const createUserInfoFromJwtService = (
 
                 jwksClientInstance.getSigningKey(
                     header.kid,
-                    (error: Error | null, key: jwksClient.SigningKey | undefined): void => {
+                    (
+                        error: Error | null,
+                        key: jwksClient.SigningKey | undefined
+                    ): void => {
                         const _key = key
                         const signingKey =
                             _key?.getPublicKey() ||
@@ -211,7 +214,6 @@ export const executeRequest = async (
         method
     } = executeParameters
     const {headers} = ctx.req
-    const {path} = ctx.url
     let body = ''
     const normalizedMethod = method.trim().toLowerCase()
     const includeBody =
@@ -236,13 +238,18 @@ export const executeRequest = async (
         delete requestHeaders.cookie
     }
 
-    const requestPath = String(path).replace(pathname, '')
-    const requestUrl = new URL(`${host}${requestPath}`)
-    requestHeaders.host = requestUrl.hostname
-
-    ctx.log.debug(`fetching ${requestUrl.href}`)
-
     try {
+        const requestUrl = new URL(host)
+        const requestPath = (ctx.url.pathname ?? '').slice(pathname.length)
+        if (requestPath) {
+            const basePath = requestUrl.pathname.replace(/\/$/, '')
+            requestUrl.pathname = `${basePath}${requestPath}`
+        }
+        requestUrl.search = ctx.url.search ?? requestUrl.search
+        requestHeaders.host = requestUrl.host
+
+        ctx.log.debug(`fetching ${requestUrl.href}`)
+
         const response = await fetch(requestUrl.href, {
             method: normalizedMethod,
             headers: requestHeaders as Headers,

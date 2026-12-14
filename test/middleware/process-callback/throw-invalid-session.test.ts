@@ -4,7 +4,7 @@ import sinon, {stubInterface} from 'ts-sinon'
 import type {Client} from 'openid-client'
 import type {Logger} from 'pino'
 import test from 'ava'
-import {v4 as uuid} from 'uuid'
+import {randomUUID} from 'node:crypto'
 import * as util from '../../../src/middleware/util'
 
 import {MemorySessionStore} from '../../../src/session'
@@ -18,7 +18,7 @@ test('processCallbackMiddleware should throw invalid session when no session or 
     const {processCallbackPath, errorPagePath} = testOptions.clientServerOptions
     const clientStub = stubInterface<Client>()
     const sessionStore = new MemorySessionStore()
-    const testSessionId = uuid()
+    const testSessionId = randomUUID()
 
     const processCallback = processCallbackMiddleware(
         clientStub,

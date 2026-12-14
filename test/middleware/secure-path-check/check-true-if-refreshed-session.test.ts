@@ -6,7 +6,7 @@ import type {Logger} from 'pino'
 import crs from 'crypto-random-string'
 import {stubInterface} from 'ts-sinon'
 import test from 'ava'
-import {v4 as uuid} from 'uuid'
+import {randomUUID} from 'node:crypto'
 import {MemorySessionStore} from '../../../src/session'
 import {makeOptionsWithSecurePaths} from '../../helpers/test-options'
 import {createContext} from '../../../src/context'
@@ -26,7 +26,7 @@ test('securePathCheckMiddleware check true refreshed session', async t => {
     const loggerStub = stubInterface<Logger>()
 
     tokenSetStub.expired.returns(true)
-    tokenSetStub.access_token = uuid()
+    tokenSetStub.access_token = randomUUID()
 
     clientStub.refresh.resolves(tokenSetStub)
 
