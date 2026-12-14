@@ -3,7 +3,7 @@ import sinon, {stubInterface} from 'ts-sinon'
 
 import type jwksClient from 'jwks-rsa'
 import test from 'ava'
-import {v4 as uuid} from 'uuid'
+import {randomUUID} from 'node:crypto'
 import {createUserInfoFromJwtService} from '../../../src/middleware/util'
 
 const jwtVerifyStub = sinon
@@ -78,18 +78,18 @@ test('userInfoFromJwt should return jwt body as json', async t => {
         header: {
             typ: 'JWT',
             alg: 'RS256',
-            kid: uuid().split('-')[0]
+            kid: randomUUID().split('-')[0]
         },
         body: {
             aud: 'api://test-audience',
             iss: 'https://test-auth-issuer',
             iat,
             exp,
-            appid: uuid(),
+            appid: randomUUID(),
             family_name: 'Joe',
             given_name: 'Mary',
             name: 'Joe, Mary',
-            sub: uuid(),
+            sub: randomUUID(),
             unique_name: 'mary.joe@email.test',
             upn: 'mary.joe@email.test'
         },
@@ -99,15 +99,10 @@ test('userInfoFromJwt should return jwt body as json', async t => {
     const jwksClientStub = stubInterface<jwksClient.JwksClient>()
     const signingKeyStub = stubInterface<jwksClient.SigningKey>()
     signingKeyStub.getPublicKey.returns('test-key')
-    jwksClientStub.getSigningKey.callsFake(
-        (
-            kid: string,
-            cb: (error: Error | null, key: jwksClient.SigningKey) => void
-        ): void => {
-            t.is(kid, testJwtParts.header.kid)
-            cb(null, signingKeyStub)
-        }
-    )
+    jwksClientStub.getSigningKey.callsFake((kid, callback) => {
+        t.is(kid, testJwtParts.header.kid)
+        callback(null, signingKeyStub)
+    })
 
     const testJwt = buildTestJwt(testJwtParts)
 

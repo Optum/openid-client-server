@@ -5,7 +5,7 @@ import sinon, {stubInterface} from 'ts-sinon'
 import type {Logger} from 'pino'
 import crs from 'crypto-random-string'
 import test from 'ava'
-import {v4 as uuid} from 'uuid'
+import {randomUUID} from 'node:crypto'
 import * as util from '../../../src/middleware/util'
 
 import {MemorySessionStore} from '../../../src/session'
@@ -20,7 +20,7 @@ test('processCallbackMiddleware should process oauth callback and redirect to se
     const clientStub = stubInterface<Client>()
     const tokenSetStub = stubInterface<TokenSet>()
     const sessionStore = new MemorySessionStore()
-    const testSessionId = uuid()
+    const testSessionId = randomUUID()
     const testCsrfString = crs({
         length: 10
     })
