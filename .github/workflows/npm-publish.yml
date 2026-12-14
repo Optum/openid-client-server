@@ -1,7 +1,6 @@
 name: Node.js Package
 
 on:
-  pull_request:
   release:
     types: [created]
 
@@ -21,7 +20,6 @@ jobs:
       - run: npm run type-check
 
   publish-npm:
-    if: github.event_name == 'release'
     needs: build
     runs-on: ubuntu-latest
     steps:
