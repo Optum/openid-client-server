@@ -150,11 +150,11 @@ The original goal of this module was to provide as easy way to implement OpenID 
 <p>
   <ul>
     <li>
-        Node.js is required to develop this module. Please install the latest <a href="https://nodejs.org/en/">LTS</a> version if you haven't already.
+        The server requires Node.js 22 or later. Development and release automation use Node.js 26 LTS.
     </li>
     <li>
-        Module dependencies are managed with Yarn. Please install it if you haven't already.
-        <pre>$ npm i -g yarn</pre>
+        The repository uses Yarn Classic 1.22.22.
+        <pre>$ npx --yes yarn@1.22.22 install --frozen-lockfile</pre>
     </li>
   </ul>
 </p>

@@ -9,6 +9,6 @@ test('redirectResponse should set location as expected', t => {
 
     redirectResponse(testLocation, resStub)
 
-    t.is(resStub.writeHead.args[0][1]?.Location, testLocation)
+    t.deepEqual(resStub.writeHead.args[0][1], {Location: testLocation})
     t.true(resStub.end.calledOnce)
 })

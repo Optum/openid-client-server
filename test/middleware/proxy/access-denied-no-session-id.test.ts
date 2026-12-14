@@ -45,3 +45,25 @@ test('proxyMiddlware should throw access denied when no session id is present', 
     t.true(sendJsonResponseStub.calledOnce)
     sendJsonResponseStub.reset()
 })
+
+test('proxyMiddleware should skip a path that only shares the route prefix', async t => {
+    const proxy = proxyMiddleware({
+        host: 'http://unit-test',
+        pathname: '/api',
+        excludeCookie: false,
+        excludeOriginHeaders: false,
+        useIdToken: false,
+        sessionStore: new MemorySessionStore(),
+        client: stubInterface<Client>()
+    })
+    const url = stubInterface<UrlWithParsedQuery>()
+    url.pathname = '/api-other/widgets'
+    const ctx = createContext(
+        stubInterface<IncomingMessage>(),
+        stubInterface<ServerResponse>(),
+        url,
+        stubInterface<Logger>()
+    )
+
+    t.false((await proxy(ctx)).done)
+})
