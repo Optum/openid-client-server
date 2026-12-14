@@ -10,8 +10,10 @@
 
 1. Clone the openid-client-server-repo
 2. Run `yarn` in the root of the cloned repo
-3. cd -> examples/static
+3. cd -> examples/static-gh
 4. Create a `.env` file with the openid client info (see the .env.example file in the repo root for more info)
 4. Run `yarn`
 5. Run `yarn dev`
 6. Open http://localhost:8080 in your browser
+
+Place browser assets in `public/`. Keep the environment file in the example root.

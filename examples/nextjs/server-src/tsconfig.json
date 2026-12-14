@@ -6,8 +6,7 @@
         "forceConsistentCasingInFileNames": true,
         "isolatedModules": true,
         "lib": ["ES2019"],
-        "module": "commonjs",
-        "moduleResolution": "node",
+        "module": "nodenext",
         "noEmit": false,
         "noFallthroughCasesInSwitch": true,
         "noUnusedLocals": true,
@@ -17,6 +16,7 @@
         "strict": true,
         "types": ["node"],
         "target": "ES2019",
+        "rootDir": "../../..",
         "outDir": "../server",
         "declaration": true
     },

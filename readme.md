@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-    This module leverages the <a href="https://www.npmjs.com/package/openid-client">openid-client</a> module to implement a web server that secures any Web UI framework that can be hosted by <a href="https://nodejs.org/en/">Node.js</a> with Authorization Code Flow (optional <a href="https://tools.ietf.org/html/rfc7636">Proof Key</a>), Implicit Flow or Hybrid Flow. The module also provides configurable proxy endpoints that include the user token automatically in requests to API endpoints, as well a session management making it easier to create Web UI's that are "secure by default".
+    A Node.js application server for OAuth and OpenID Connect authorization code flow. It manages browser sessions and forwards authenticated requests to configured API endpoints.
 </p>
 
 <p align="center">
@@ -65,7 +65,9 @@ const serveHandler = async (
     req: IncomingMessage,
     res: ServerResponse
 ): Promise<void> => {
-    handle(req, res, {
+    await handle(req, res, {
+        public: 'public',
+        directoryListing: false,
         headers: [
             {
                 source: '**/*.*',
@@ -88,9 +90,8 @@ clientServer({
             console.log(`> Ready on http://localhost:${port}`)
         })
     )
-    .catch(error => {
+    .catch(() => {
         console.log('Static content server failed to start')
-        console.error(error)
     })
 ```
 
@@ -110,7 +111,9 @@ const port = parseInt(process.env.NEXT_SERVER_PORT ?? '8080', 10)
             req: IncomingMessage,
             res: ServerResponse
         ): Promise<void> => {
-            handle(req, res, {
+            await handle(req, res, {
+                public: 'public',
+                directoryListing: false,
                 headers: [
                     {
                         source: '**/*.*',
@@ -130,14 +133,27 @@ const port = parseInt(process.env.NEXT_SERVER_PORT ?? '8080', 10)
         server.listen(port, () => {
             console.log(`> Ready on http://localhost:${port}`)
         })
-    } catch (error) {
+    } catch {
         console.log('Static content server failed to start')
-        console.error(error)
     }
 })()
 ```
 
 > For a [Next.js](https://nextjs.org/) example, see: [examples/nextjs](./examples/nextjs) file
+
+## Upgrading from 1.x
+
+Register the first `OPENID_REDIRECT_URIS` value with the provider and set its path to `OPENID_CALLBACK_PATH`. Its origin is the public application origin. Use HTTPS in production, including when TLS terminates at a reverse proxy. HTTPS callback configuration marks the session cookies Secure. Generate random session signing keys and keep them outside the public directory.
+
+Login uses authorization code flow and S256 PKCE by default. Use an explicit `openid` scope for OIDC. OAuth-only profiles come from the configured HTTPS profile endpoint and must contain a stable `sub` or `id`. Opaque access tokens are supported. Providers using implicit or hybrid flow need a code-flow client registration. The server supports public clients and client secret authentication using Basic or POST.
+
+Submit logout using a same-origin HTML form with `method="post"`. The logout endpoint operates on the signed browser session only. Provider-initiated logout is unsupported. Browser requests that modify a proxied resource also require a matching Origin header.
+
+Configure protected pages by complete path segment. Built-in endpoints match the whole path. The server accepts unescaped ASCII path segments and rejects ambiguous paths before handing them to the application. Query values can use percent encoding. HTML and Next.js page-data aliases share the page's access check. Register any additional aliases introduced by application rewrites in `OPENID_SECURED_PATHS`.
+
+Each proxy path needs one upstream. Configure upstreams that accept the same access-token audience and scopes as the registered client. Any supplied per-route option needs one boolean per path. Proxy requests forward Accept, Accept-Language and Content-Type plus the selected bearer token. The default uses the access token. Enable `OPENID_PROXY_USE_ID_TOKEN` only for an upstream acting as the same relying party. `OPENID_PROXY_EXCLUDE_ORIGIN_HEADERS` suppresses the three browser headers. Cookies are always excluded in both directions. The proxy returns 502 for upstream redirects. Each exchange allows 8 MiB of request data, 32 MiB of response data and 30 seconds. A response interrupted after headers are sent ends with a closed stream.
+
+Existing sessions must sign in again. The default in-process store allows 10,000 sessions, 30 minutes idle time and eight hours absolute lifetime. Login transactions expire after five minutes. For multi-instance deployments, implement the exported `SessionStore` against shared storage. Return isolated snapshots. Generate a fresh random ID on creation and rotation, and a new revision on every replacement. Compare the previous revision and expiry, replace the entire record and invalidate the old ID on rotation in one atomic operation. Return `undefined` when the record expired, changed or was deleted. Enforce idle and absolute deadlines and a storage capacity. Drain old application instances or use a fresh store namespace when upgrading.
 
 ## Background
 
@@ -150,11 +166,11 @@ The original goal of this module was to provide as easy way to implement OpenID 
 <p>
   <ul>
     <li>
-        The server requires Node.js 22 or later. Development and release automation use Node.js 26 LTS.
+        The server requires Node.js 22.12 or later. Development and release automation use Node.js 26 LTS.
     </li>
     <li>
-        The repository uses Yarn Classic 1.22.22.
-        <pre>$ npx --yes yarn@1.22.22 install --frozen-lockfile</pre>
+        The repository uses Yarn 4.19.0.
+        <pre>$ npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable</pre>
     </li>
   </ul>
 </p>

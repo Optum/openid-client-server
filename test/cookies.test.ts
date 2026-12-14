@@ -1,35 +1,31 @@
-import type {IncomingMessage, ServerResponse} from 'http'
-import http from 'http'
-import sinon, {stubInterface} from 'ts-sinon'
-
 import test from 'ava'
-import type {SessionOptions} from '../src/options'
-import {ensureCookies} from '../src/cookies'
+import {sessionCookie} from '../src/cookies'
+import {testOptions} from './helpers/test-options'
+import {cookies, listen} from './helpers/http'
 
-test('ensureCookies should throw an error when sessionKeys length is not greater than 1', t => {
-    const requestStub = stubInterface<IncomingMessage>()
-    const resStub = stubInterface<ServerResponse>()
-    const sessionStub = stubInterface<SessionOptions>()
-
-    t.throws(() => ensureCookies(requestStub, resStub, sessionStub), {
-        message: 'sessionKeys are required'
+test('session cookie is signed, HttpOnly, scoped and removable', async t => {
+    const app = await listen((req, res) => {
+        const cookie = sessionCookie(req, res, testOptions.sessionOptions)
+        if (req.url === '/write') cookie.write('fixture-id')
+        if (req.url === '/clear') cookie.write(null)
+        res.end(cookie.read() ?? '')
     })
-})
-
-test('ensureCookies should create a sessionId with a length of 128', t => {
-    const requestStub = stubInterface<IncomingMessage>()
-    const resStub = stubInterface<ServerResponse>()
-
-    const setHeaderStub = sinon
-        .stub(http.OutgoingMessage.prototype, 'setHeader')
-        .returnsThis()
-
-    const sessionStub = stubInterface<SessionOptions>()
-    sessionStub.sameSite = true
-    sessionStub.sessionKeys = ['unit-test-session-key']
-
-    const sessionId = ensureCookies(requestStub, resStub, sessionStub)
-    setHeaderStub.reset()
-
-    t.is(sessionId.length, 128)
+    t.teardown(app.close)
+    const response = await fetch(app.url + '/write')
+    t.regex(response.headers.get('set-cookie')!, /httponly/i)
+    t.regex(response.headers.get('set-cookie')!, /samesite=strict/i)
+    const cookie = cookies(response)
+    t.is(await (await fetch(app.url, {headers: {cookie}})).text(), 'fixture-id')
+    t.is(
+        await (
+            await fetch(app.url, {headers: {cookie: 'sid=fixture-id'}})
+        ).text(),
+        ''
+    )
+    t.regex(
+        (await fetch(app.url + '/clear', {headers: {cookie}})).headers.get(
+            'set-cookie'
+        )!,
+        /expires=/i
+    )
 })

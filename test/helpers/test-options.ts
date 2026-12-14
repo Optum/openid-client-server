@@ -1,89 +1,32 @@
 import type {Options} from '../../src/options'
 
-export const issuer = 'https://examples.auth0.com'
-export const discoveryPath = '/.well-known/openid-configuration'
-export const discoveryEndpoint = `${issuer}${discoveryPath}`
-
+export const origin = 'http://app.example'
+export const issuer = 'https://issuer.example'
 export const testOptions: Options = {
     clientServerOptions: {
-        discoveryEndpoint,
+        discoveryEndpoint: issuer,
         signInPath: '/openid/signin',
         callbackPath: '/openid/callback',
         processCallbackPath: '/openid/process-callback',
         signOutPath: '/openid/signout',
         userInfoPath: '/openid/userinfo',
         errorPagePath: '/openid-error',
-        enablePKCE: false,
+        securedPaths: ['/private'],
+        enablePKCE: true,
         enableOauth2: false,
-        authorizationEndpoint: 'http://not-an-authorization-endpoint.test',
-        tokenEndpoint: 'http://not-a-token-endpoint.test',
-        userInfoEndpoint: 'http://not-a-user-info-endpoint.test',
-        scope: 'user repo'
+        authorizationEndpoint: issuer + '/authorize',
+        tokenEndpoint: issuer + '/token',
+        userInfoEndpoint: issuer + '/profile'
     },
     sessionOptions: {
-        sessionKeys: ['test-session-keys'],
-        sessionName: 'openid:session',
+        sessionKeys: ['fixture-signing-key'],
+        sessionName: 'sid',
         sameSite: true
     },
     clientMetadata: {
-        client_id: 'test-client-id'
+        client_id: 'fixture-client',
+        redirect_uris: [origin + '/openid/callback']
     },
-    loggerOptions: {
-        level: 'silent',
-        name: 'openid-client-server'
-    },
-    proxyOptions: {
-        proxyPaths: [],
-        proxyHosts: [],
-        excludeCookie: [],
-        excludeOriginHeaders: [],
-        useIdToken: []
-    }
+    loggerOptions: {level: 'silent'},
+    proxyOptions: {proxyPaths: [], proxyHosts: []}
 }
-
-export const testOptionsWithEmitEvents: Options = {
-    ...testOptions,
-    clientServerOptions: {
-        ...testOptions.clientServerOptions,
-        emitEvents: true
-    }
-}
-
-export const testOptionsWithProxy: Options = {
-    ...testOptions,
-    proxyOptions: {
-        proxyPaths: ['/proxy'],
-        proxyHosts: ['https://host.test'],
-        excludeCookie: [false],
-        excludeOriginHeaders: [false],
-        useIdToken: [false]
-    }
-}
-
-export const testOptionsWithoutScope: Options = {
-    ...testOptions,
-    clientServerOptions: {
-        ...testOptions.clientServerOptions,
-        scope: undefined
-    }
-}
-
-export const makeOptionsWithSecurePaths = (securedPaths: string[]): Options => {
-    const options = {...testOptions}
-    options.clientServerOptions = {
-        ...testOptions.clientServerOptions,
-        securedPaths
-    }
-    return options
-}
-
-export const makeOptionsWithScope = (scope: string): Options => {
-    const options = {...testOptions}
-    options.clientServerOptions = {
-        ...testOptions.clientServerOptions,
-        scope
-    }
-    return options
-}
-
-export {default as openIdDiscoveryConfiguration} from './example-openid-configuration.json'

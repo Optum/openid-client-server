@@ -1,173 +1,231 @@
-import type {Client, IssuerMetadata} from 'openid-client'
-import type {GetPublicKeyOrSecret, Secret, VerifyCallback} from 'jsonwebtoken'
-import {verify as jwtVerify} from 'jsonwebtoken'
-import type {Pipeline} from 'p-pipe'
-import createAsyncPipe from 'p-pipe'
-import jwksClient from 'jwks-rsa'
-import ms from 'ms'
-import type {Context} from '../context'
+import type {IncomingMessage, ServerResponse} from 'node:http'
+import {randomBytes} from 'node:crypto'
+import type {Logger} from 'pino'
+import type {createIdentity} from '../identity'
+import {sessionCookie} from '../cookies'
+import {canonicalPath, pagePaths, returnPath, subtree} from '../routes'
 import type {Options} from '../options'
-import type {SessionStore} from '../session'
-import {createUserInfoFromJwtService, withBreaker} from './util'
+import type {Session, SessionStore} from '../session'
+import {
+    AccessDeniedErrorResponse,
+    DefaultErrorResponse,
+    qsOfErrorResponse
+} from '../status'
+import {executeRequest, proxyRoutes} from './proxy-middleware'
+import {redirectResponse, sendJsonResponse} from './util'
 
-import type {OpenIdClientMiddleware} from './types'
-import {callbackMiddleware} from './callback-middleware'
-import {cookiesMiddleware} from './cookies-middleware'
-import {processCallbackMiddleware} from './process-callback-middleware'
-import {proxyMiddleware} from './proxy-middleware'
-import {signInMiddleware} from './signin-middleware'
-import {signOutMiddleware} from './signout-middleware'
-import {userInfoMiddleware} from './userinfo-middleware'
-
-export const createMiddleware = (
-    issuerMetadata: IssuerMetadata,
-    client: Client,
+export function createMiddleware(
     options: Options,
-    sessionStore: SessionStore
-): Pipeline<Context, Context> => {
-    const {clientServerOptions, proxyOptions} = options
-    const {
-        signInPath,
-        callbackPath,
-        userInfoPath,
-        signOutPath,
-        processCallbackPath
-    } = clientServerOptions
-
-    if (!issuerMetadata.jwks_uri && !options.clientServerOptions.enableOauth2) {
-        throw new Error('issuer must support jwks_uri')
-    }
-
-    const userInfoFromJwtService = createUserInfoFromJwtService(
-        jwksClient({
-            cache: true,
-            cacheMaxEntries: 5,
-            cacheMaxAge: ms('8hr'),
-            jwksUri: String(issuerMetadata.jwks_uri)
-        }),
-        (
-            token: string,
-            secretOrPublicKey: Secret | GetPublicKeyOrSecret,
-            callback?: VerifyCallback
-        ): void => {
-            jwtVerify(token, secretOrPublicKey, callback)
-        }
+    store: SessionStore,
+    identity: Awaited<ReturnType<typeof createIdentity>>,
+    log: Logger
+) {
+    const server = options.clientServerOptions
+    const [signin, callback, processCallback, signout, profile, errorPage] = [
+        server.signInPath,
+        server.callbackPath,
+        server.processCallbackPath,
+        server.signOutPath,
+        server.userInfoPath,
+        server.errorPagePath
+    ].map(canonicalPath)
+    if (
+        new Set([
+            signin,
+            callback,
+            processCallback,
+            signout,
+            profile,
+            errorPage
+        ]).size !== 6
     )
+        throw new Error('application endpoints must be unique')
+    const routes = proxyRoutes(options.proxyOptions)
+    const secured = (server.securedPaths ?? []).map(canonicalPath)
+    const protectedAliases = new Set(secured.flatMap(pagePaths))
+    const {origin} = identity
 
-    const coreMiddlewares: OpenIdClientMiddleware[] = [
-        withBreaker(
-            cookiesMiddleware(options, sessionStore),
-            options,
-            'cookieMiddleware'
-        ),
-        withBreaker(
-            signInMiddleware(client, signInPath, options, sessionStore),
-            options,
-            'signInMiddleware'
-        ),
-        withBreaker(
-            callbackMiddleware(
-                client,
-                callbackPath,
-                processCallbackPath,
-                options
-            ),
-            options,
-            'callbackMiddleware'
-        ),
-        withBreaker(
-            processCallbackMiddleware(
-                client,
-                processCallbackPath,
-                options,
-                sessionStore
-            ),
-            options,
-            'processCallbackMiddleware'
-        ),
-        withBreaker(
-            signOutMiddleware(signOutPath, options, sessionStore),
-            options,
-            'signOutMiddleware'
-        ),
-        withBreaker(
-            userInfoMiddleware({
-                client,
-                pathname: userInfoPath,
-                sessionStore,
-                options,
-                userInfoFromJwtService
-            }),
-            options,
-            'userInfoMiddleware'
+    async function activeTokens(session?: Session) {
+        const tokens = session?.tokens
+        if (!session || !tokens || !identity.accepts(tokens)) return
+        if (tokens.expiresAt === undefined || tokens.expiresAt > Date.now())
+            return tokens
+        if (!tokens.refreshToken) return
+        const claimed = await store.replace(session, {
+            transaction: session.transaction,
+            tokens: {...tokens, refreshToken: undefined}
+        })
+        if (!claimed) return
+        const fresh = await identity.refresh(tokens)
+        return (
+            await store.replace(claimed, {
+                transaction: session.transaction,
+                tokens: fresh
+            })
+        )?.tokens
+    }
+
+    return async function handle(
+        req: IncomingMessage,
+        res: ServerResponse,
+        path: string,
+        url: URL
+    ): Promise<boolean> {
+        const route = routes.find(route => subtree(path, route.path))
+        const protectedPage = pagePaths(path).some(
+            page =>
+                protectedAliases.has(page) ||
+                secured.some(base => subtree(page, base))
         )
-    ]
-
-    const corePipeline = createAsyncPipe(...coreMiddlewares) as Pipeline<
-        Context,
-        Context
-    >
-
-    const proxyMiddlewares: OpenIdClientMiddleware[] = []
-
-    if (proxyOptions.proxyPaths.length === proxyOptions.proxyHosts.length) {
-        let excludeCookie = false
-        let excludeOriginHeaders = false
-        let useIdToken = false
-        const includeCookieFlag = proxyOptions.excludeCookie
-            ? proxyOptions.proxyPaths.length ===
-              proxyOptions.excludeCookie.length
-            : false
-        const includeOriginHeadersFlag = proxyOptions.excludeOriginHeaders
-            ? proxyOptions.proxyPaths.length ===
-              proxyOptions.excludeOriginHeaders.length
-            : false
-        const includeUseIdTokenFlag = proxyOptions.excludeCookie
-            ? proxyOptions.proxyPaths.length ===
-              proxyOptions.excludeCookie.length
-            : false
-        for (let i = 0; i < proxyOptions.proxyPaths.length; i++) {
-            const proxyHost = proxyOptions.proxyHosts[i]
-            const proxyPath = proxyOptions.proxyPaths[i]
-
-            if (includeCookieFlag) {
-                excludeCookie = proxyOptions.excludeCookie[i]
-            }
-
-            if (includeOriginHeadersFlag) {
-                excludeOriginHeaders = proxyOptions.excludeOriginHeaders[i]
-            }
-
-            if (includeUseIdTokenFlag) {
-                useIdToken = proxyOptions.useIdToken[i]
-            }
-
-            proxyMiddlewares.push(
-                withBreaker(
-                    proxyMiddleware({
-                        host: proxyHost,
-                        pathname: proxyPath,
-                        excludeCookie,
-                        excludeOriginHeaders,
-                        useIdToken,
-                        sessionStore,
-                        client
-                    }),
-                    options,
-                    `proxyMiddleware ${proxyPath}:${proxyHost}`
-                )
-            )
+        const builtin = [
+            signin,
+            callback,
+            processCallback,
+            signout,
+            profile
+        ].includes(path)
+        if (path === errorPage || (!builtin && !route && !protectedPage))
+            return false
+        res.setHeader('cache-control', 'no-store')
+        if (builtin) res.setHeader('referrer-policy', 'no-referrer')
+        const method = req.method
+        const allowed = builtin
+            ? path === signout
+                ? ['POST']
+                : ['GET']
+            : route
+              ? ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE']
+              : undefined
+        if (allowed && (!method || !allowed.includes(method))) {
+            res.writeHead(405, {allow: allowed.join(', ')})
+            res.end()
+            return true
         }
+        if (
+            (path === signout ||
+                (route && !['GET', 'HEAD', 'OPTIONS'].includes(method!))) &&
+            req.headers.origin !== origin
+        ) {
+            res.writeHead(403)
+            res.end()
+            return true
+        }
+        if (path === callback) {
+            // A document on the application origin restores Strict cookies for the callback.
+            const nonce = randomBytes(16).toString('base64')
+            res.writeHead(200, {
+                'content-type': 'text/html; charset=utf-8',
+                'content-security-policy':
+                    "default-src 'none'; script-src 'nonce-" +
+                    nonce +
+                    "'; frame-ancestors 'none'"
+            })
+            res.end(
+                '<script nonce="' +
+                    nonce +
+                    '">location.replace(' +
+                    JSON.stringify(processCallback) +
+                    '+location.search)</script>'
+            )
+            return true
+        }
+        const cookie = sessionCookie(
+            req,
+            res,
+            options.sessionOptions,
+            origin.startsWith('https://') || undefined
+        )
+        const id = cookie.read()
+        if (path === signout) {
+            if (id) await store.destroy(id)
+            cookie.write(null)
+            redirectResponse(returnPath(server.signedOutPage, origin), res)
+            return true
+        }
+        const session = id ? await store.get(id) : undefined
+        if (path === signin || path === processCallback) {
+            try {
+                if (path === signin) {
+                    const returnTo = returnPath(
+                        url.searchParams.get('returnTo') ?? req.headers.referer,
+                        origin
+                    )
+                    const {transaction, url: authorize} =
+                        await identity.begin(returnTo)
+                    const pending = session
+                        ? await store.replace(session, {
+                              tokens: session.tokens,
+                              transaction
+                          })
+                        : await store.create({transaction})
+                    if (!pending) throw new Error('session changed')
+                    cookie.write(pending.sessionId)
+                    redirectResponse(authorize, res)
+                } else {
+                    const txn = session?.transaction
+                    if (
+                        !session ||
+                        !txn ||
+                        txn.expiresAt <= Date.now() ||
+                        txn.state !== url.searchParams.get('state')
+                    )
+                        throw new Error('invalid transaction')
+                    const consumed = await store.replace(session, {
+                        tokens: session.tokens
+                    })
+                    if (!consumed) throw new Error('transaction changed')
+                    const tokens = await identity.exchange(url.search, txn)
+                    const authenticated = await store.replace(
+                        consumed,
+                        {tokens},
+                        true
+                    )
+                    if (!authenticated) throw new Error('session changed')
+                    cookie.write(authenticated.sessionId)
+                    redirectResponse(returnPath(txn.returnTo, origin), res)
+                }
+            } catch {
+                log.warn('login request declined')
+                redirectResponse(
+                    server.errorPagePath +
+                        '?' +
+                        qsOfErrorResponse(DefaultErrorResponse),
+                    res
+                )
+            }
+            return true
+        }
+        let tokens
+        try {
+            tokens = await activeTokens(session)
+        } catch {
+            log.warn('session refresh declined')
+        }
+        if (path === profile || route) {
+            if (!tokens) sendJsonResponse(401, AccessDeniedErrorResponse, res)
+            else if (path === profile) {
+                try {
+                    sendJsonResponse(200, await identity.profile(tokens), res)
+                } catch {
+                    log.warn('profile request declined')
+                    sendJsonResponse(401, AccessDeniedErrorResponse, res)
+                }
+            } else if (route) {
+                const token = route.useIdToken
+                    ? tokens.idToken
+                    : tokens.accessToken
+                if (token) await executeRequest(req, res, route, url, token)
+                else sendJsonResponse(401, AccessDeniedErrorResponse, res)
+            }
+            return true
+        }
+        if (tokens) return false
+        redirectResponse(
+            server.signInPath +
+                '?returnTo=' +
+                encodeURIComponent(returnPath(req.url, origin)),
+            res
+        )
+        return true
     }
-
-    if (proxyMiddlewares.length > 0) {
-        const proxyPipeline = createAsyncPipe(...proxyMiddlewares) as Pipeline<
-            Context,
-            Context
-        >
-
-        return createAsyncPipe(corePipeline, proxyPipeline)
-    }
-
-    return corePipeline
 }

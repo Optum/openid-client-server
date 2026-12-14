@@ -31,6 +31,7 @@ test('resolveOptions pass with the minimum required envs', t => {
     process.env.OPENID_DISCOVERY_ENDPOINT = originalDiscoveryEndpoint
     process.env.OPENID_SESSION_KEYS = originalSessionKeys
 
+    t.true(clientServerOptions.enablePKCE)
     t.is(clientMetadata.client_id, testClientId)
     t.is(clientServerOptions.discoveryEndpoint, testDiscoveryEndpoint)
     t.deepEqual(sessionOptions.sessionKeys, [testSessionKeys])
@@ -67,7 +68,7 @@ test('resolveOptions pass with the proxy params passed', t => {
     process.env.OPENID_SESSION_KEYS = originalSessionKeys
 
     t.is(clientMetadata.client_id, testClientId)
-    t.is(proxyOptions.excludeCookie[0], true)
+    t.is(proxyOptions.excludeCookie?.[0], true)
     t.is(clientServerOptions.discoveryEndpoint, testDiscoveryEndpoint)
     t.deepEqual(sessionOptions.sessionKeys, [testSessionKeys])
 })

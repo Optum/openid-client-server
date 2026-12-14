@@ -18,12 +18,8 @@ const OpenIdError: React.FunctionComponent = () => {
 
     return (
         <div>
-            <Link href="/">
-                <a>Home</a>
-            </Link>{' '}
-            <Link href="/openid/signin">
-                <a>Signin</a>
-            </Link>
+            <Link href="/">Home</Link>{' '}
+            <a href="/openid/signin">Signin</a>
             <br />
             <span color="red">{error}</span>
             <br />

@@ -38,15 +38,18 @@ export type SessionOptions = {
 export type ProxyOptions = {
     proxyPaths: string[]
     proxyHosts: string[]
-    excludeCookie: boolean[]
-    useIdToken: boolean[]
-    excludeOriginHeaders: boolean[]
+    excludeCookie?: boolean[]
+    useIdToken?: boolean[]
+    excludeOriginHeaders?: boolean[]
 }
 
 export type Options = {
     clientServerOptions: ClientServerOptions
     sessionOptions: SessionOptions
-    clientMetadata: ClientMetadata
+    clientMetadata: ClientMetadata & {
+        redirect_uris?: string[]
+        response_types?: string[]
+    }
     loggerOptions: LoggerOptions
     loggerDestination?: NodeJS.WritableStream
     proxyOptions: ProxyOptions
@@ -152,7 +155,7 @@ const clientMetadataEnvMapItems: EnvMapItem[] = [
     {
         propKey: 'require_auth_time',
         envKey: 'OPENID_REQUIRE_AUTH_TIME',
-        defaultValue: '',
+        defaultValue: false,
         required: false,
         skipIfNotRequired: true
     },
@@ -254,7 +257,7 @@ const clientServerOptionsEnvMapItems: EnvMapItem[] = [
         propKey: 'discoveryEndpoint',
         envKey: 'OPENID_DISCOVERY_ENDPOINT',
         defaultValue: '',
-        required: true
+        required: false
     },
     {
         propKey: 'scope',
@@ -316,7 +319,7 @@ const clientServerOptionsEnvMapItems: EnvMapItem[] = [
     {
         propKey: 'enablePKCE',
         envKey: 'OPENID_ENABLE_PKCE',
-        defaultValue: false,
+        defaultValue: true,
         required: false
     },
     {
@@ -413,6 +416,8 @@ const castValue = (
     }
 
     if (typeof defaultValue === 'boolean') {
+        if (!/^(true|false)$/i.test(value))
+            throw new OptionsError('expected a boolean option')
         return value.toLowerCase() === 'true'
     }
 

@@ -1,79 +1,135 @@
-import type {TokenSet, UserinfoResponse} from 'openid-client'
+import {randomUUID} from 'node:crypto'
 
-import type {Json} from './json'
+export type Profile = Record<string, unknown>
 
-export type Profile = Record<string, any>
+export type Tokens = {
+    accessToken: string
+    refreshToken?: string
+    idToken?: string
+    expiresAt?: number
+    issuer: string
+    clientId: string
+    subject: string
+    claims?: Profile
+}
 
-export type SessionMemCache = Record<string, unknown | any> &
-    Map<string, Session>
+export type Transaction = {
+    state: string
+    verifier?: string
+    nonce?: string
+    expiresAt: number
+    returnTo: string
+}
 
-export type Session = {
+export type SessionData = {transaction?: Transaction; tokens?: Tokens}
+export type Session = SessionData & {
     sessionId: string
+    revision: string
     createdAt: number
-    csrfString: string | undefined
-    codeVerifier: string | undefined
-    tokenSet: TokenSet | undefined
-    userInfo: UserinfoResponse | undefined
-    sessionState: string | undefined
-    fromUrl: string | undefined
-    securedPathFromUrl: string | undefined
-} & Json
+}
 
-export type SessionStore = {
+export interface SessionStore {
+    get(id: string): Promise<Session | undefined>
+    create(data: SessionData): Promise<Session>
+    replace(
+        previous: Session,
+        data: SessionData,
+        rotate?: boolean
+    ): Promise<Session | undefined>
+    destroy(id: string): Promise<void>
     clear(): Promise<void>
-    destroy(sessionId: string): Promise<void>
-    get(sessionId: string): Promise<Session | undefined>
-    getByPair(key: string, value: string): Promise<Session | undefined>
-    set(sessionId: string, sessionPatch: Json): Promise<void>
 }
 
 export class MemorySessionStore implements SessionStore {
-    cache: SessionMemCache
+    private readonly entries = new Map<
+        string,
+        {session: Session; deadline: number; timer: NodeJS.Timeout}
+    >()
 
-    constructor() {
-        this.cache = new Map<string, Session>()
+    constructor(
+        private readonly capacity = 10000,
+        private readonly idleMs = 30 * 60000,
+        private readonly absoluteMs = 8 * 3600000
+    ) {
+        if (
+            ![capacity, idleMs, absoluteMs].every(
+                n => Number.isSafeInteger(n) && n > 0 && n <= 2147483647
+            )
+        )
+            throw new Error('invalid session limits')
+    }
+
+    private remove(id: string): void {
+        const entry = this.entries.get(id)
+        if (entry) clearTimeout(entry.timer)
+        this.entries.delete(id)
+    }
+
+    private current(id: string): Session | undefined {
+        const entry = this.entries.get(id)
+        if (entry && entry.deadline > Date.now()) return entry.session
+        this.remove(id)
+    }
+
+    private save(session: Session): Session {
+        const now = Date.now()
+        const deadline = Math.min(
+            session.createdAt + this.absoluteMs,
+            now + this.idleMs,
+            session.tokens
+                ? Infinity
+                : (session.transaction?.expiresAt ?? now + 60000)
+        )
+        this.remove(session.sessionId)
+        const timer = setTimeout(
+            () => this.remove(session.sessionId),
+            Math.max(1, deadline - now)
+        ).unref()
+        this.entries.set(session.sessionId, {
+            session: structuredClone(session),
+            deadline,
+            timer
+        })
+        return structuredClone(session)
     }
 
     async clear(): Promise<void> {
-        this.cache.clear()
+        for (const id of this.entries.keys()) this.remove(id)
     }
 
-    async destroy(sessionId: string): Promise<void> {
-        this.cache.delete(sessionId)
+    async destroy(id: string): Promise<void> {
+        this.remove(id)
     }
 
-    async getByPair(key: string, value: string): Promise<Session | undefined> {
-        for (const entry of this.cache.entries()) {
-            const session = entry[1]
-            if (session[key] === value) {
-                return session
-            }
-        }
+    async get(id: string): Promise<Session | undefined> {
+        const session = this.current(id)
+        if (session) return this.save(session)
     }
 
-    async get(sessionId: string): Promise<Session | undefined> {
-        return this.cache.get(sessionId)
+    async create(data: SessionData): Promise<Session> {
+        if (this.entries.size >= this.capacity)
+            throw new Error('session capacity reached')
+        return this.save({
+            ...data,
+            sessionId: randomUUID(),
+            revision: randomUUID(),
+            createdAt: Date.now()
+        })
     }
 
-    async set(sessionId: string, sessionPatch: Json): Promise<void> {
-        let session = await this.get(sessionId)
-
-        if (!session) {
-            session = {
-                sessionId,
-                createdAt: Date.now(),
-                csrfString: null,
-                codeVerifier: null,
-                tokenSet: null,
-                userInfo: null,
-                sessionState: null,
-                fromUrl: null,
-                securedPathFromUrl: null
-            }
-        }
-
-        session = Object.assign(session, sessionPatch)
-
-        this.cache.set(sessionId, session)
+    async replace(
+        previous: Session,
+        data: SessionData,
+        rotate = false
+    ): Promise<Session | undefined> {
+        const current = this.current(previous.sessionId)
+        if (!current || current.revision !== previous.revision) return
+        this.remove(current.sessionId)
+        return this.save({
+            ...data,
+            sessionId: rotate ? randomUUID() : current.sessionId,
+            createdAt: rotate ? Date.now() : current.createdAt,
+            revision: randomUUID()
+        })
     }
 }

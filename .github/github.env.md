@@ -13,7 +13,7 @@ OPENID_SCOPE=user email
 ENABLE_OAUTH2=true
 OAUTH2_AUTH_ENDPOINT=https://github.com/login/oauth/authorize
 OAUTH2_TOKEN_ENDPOINT=https://github.com/login/oauth/access_token
-OAUTH2_USERINFO_ENDPOINT=https://github.com/api/v3/user
+OAUTH2_USERINFO_ENDPOINT=https://api.github.com/user
 
 # Logger Options
 OPENID_LOG_NAME=next-app

@@ -15,3 +15,5 @@
 4. Run `yarn`
 5. Run `yarn dev`
 6. Open http://localhost:8080 in your browser
+
+Place browser assets in `public/`. Keep the environment file in the example root.

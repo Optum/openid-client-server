@@ -28,7 +28,10 @@ export const clientServer = async (options: {
             contentHandler
         )
 
-        return createServer(requestListener)
+        return createServer(
+            {headersTimeout: 15000, requestTimeout: 30000},
+            requestListener
+        )
     }
 
     return connectServer()
