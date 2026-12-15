@@ -1,20 +1,15 @@
-```yaml
-# Client Metadata Options
-OPENID_CLIENT_ID=<client_id>
-OPENID_CLIENT_SECRET=<client_seret>
+# Microsoft Entra ID
+
+Register a web application with the redirect URI `http://localhost:8080/openid/callback`. Replace the application ID, client secret, tenant ID and session key below. Generate the session key with `openssl rand -hex 32`.
+
+```dotenv
+OPENID_CLIENT_ID=your-application-id
+OPENID_CLIENT_SECRET=your-client-secret
 OPENID_REDIRECT_URIS=http://localhost:8080/openid/callback
-
-# Session Options
-OPENID_SESSION_KEYS=<session_key>
-
-# Client Server Options
-OPENID_DISCOVERY_ENDPOINT=https://login.microsoftonline.com/<tenantid>/v2.0/.well-known/openid-configuration
+OPENID_SESSION_KEYS=replace-with-generated-key
+OPENID_DISCOVERY_ENDPOINT=https://login.microsoftonline.com/your-tenant-id/v2.0
 OPENID_SCOPE=openid profile email offline_access
-
-# Proxy Options
-OPENID_PROXY_PATHS=/api
-OPENID_PROXY_HOSTS=http://localhost:3005
-
-# Logger Options
-OPENID_LOG_NAME=next-app
+OPENID_SECURED_PATHS=/about
 ```
+
+Use a tenant-specific issuer. The `offline_access` scope requests refresh capability. If you enable the API proxy, configure the appropriate delegated permissions and scopes for that API. See the [proxy configuration](../readme.md#proxy-configuration).

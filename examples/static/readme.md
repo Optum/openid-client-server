@@ -1,19 +1,17 @@
-<p>
-    <h2 align="center">examples-static</h2>
-</p>
+# Static HTML with OpenID Connect
 
-<p align="center">
-    This example uses <a href="https://github.com/zeit/serve-handler">serve-handler</a> to serve static content.
-</p>
+Use Node.js 26 and Yarn 4.19.0. From the repository root, install the library and example dependencies.
 
-### How to run this example
+```sh
+yarn install --immutable
+cd examples/static
+yarn install --immutable
+```
 
-1. Clone the openid-client-server-repo
-2. Run `yarn` in the root of the cloned repo
-3. cd -> examples/static
-4. Create a `.env` file with the openid client info (see the .env.example file in the repo root for more info)
-4. Run `yarn`
-5. Run `yarn dev`
-6. Open http://localhost:8080 in your browser
+Create `.env` in `examples/static/` using the [Microsoft Entra ID settings](../../.github/azure.env.md). Register `http://localhost:8080/openid/callback` with the provider. If you change `NEXT_SERVER_PORT`, update the port in both the registered URI and `OPENID_REDIRECT_URIS`.
 
-Place browser assets in `public/`. Keep the environment file in the example root.
+Run `yarn dev` from the example directory. Open [the application](http://localhost:8080) and select **About**. With `OPENID_SECURED_PATHS=/about`, the server prompts you to sign in before the page requests your profile from `/openid/userinfo`.
+
+Keep browser assets in `public/` and the `.env` file in the example root. Select **Sign out** to end the local session.
+
+The optional **Gadgets** page requests `/api/gadgets`. To use it, set `OPENID_PROXY_PATHS=/api` and point `OPENID_PROXY_HOSTS` at an API that serves `/gadgets` and accepts this provider's access token.

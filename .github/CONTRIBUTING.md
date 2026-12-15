@@ -1,13 +1,13 @@
 ## Contributing
 
-[fork]: /fork
-[pr]: /compare
+[fork]: https://github.com/Optum/openid-client-server/fork
+[pr]: https://github.com/Optum/openid-client-server/compare
 
 :+1::tada: First off, thanks for taking the time to contribute! :tada::+1: 
 
 We're thrilled that you'd like to contribute to this project. Your support of this project directly contributes the mission of Optum and UHG to help people live healthier lives and to help make the health system work better for everyone.
 
-Please note that this project is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md). By participating in this project you agree to abide by its terms.  Please review our [Contributor License Agreement ("CLA")](/docs/INDIVIDUAL_CONTRIBUTOR_LICENSE.md) prior to submitting changes to the project.
+Please note that this project is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md). By participating in this project you agree to abide by its terms.  Please review our [Contributor License Agreement ("CLA")](../docs/INDIVIDUAL_CONTRIBUTOR_LICENSE.md) prior to submitting changes to the project.
 
 > :bulb:  The first time you open a pull request in this repository, you will see a comment on your PR with a link that will allow you to sign our Contributor License Agreement (CLA) if necessary.
 
@@ -50,7 +50,6 @@ Work in Progress pull request are also welcome to get feedback early on, or if t
 * Use the imperative mood ("Move cursor to..." not "Moves cursor to...")
 * Limit the first line to 72 characters or less
 * Reference issues and pull requests liberally after the first line
-* When only changing documentation, include `[ci skip]` in the commit title
 * Consider starting the commit message with an applicable emoji:
     * :art: `:art:` when improving the format/structure of the code
     * :racehorse: `:racehorse:` when improving performance
@@ -68,9 +67,29 @@ Work in Progress pull request are also welcome to get feedback early on, or if t
     * :arrow_down: `:arrow_down:` when downgrading dependencies
     * :shirt: `:shirt:` when removing linter warnings
 
-### JavaScript Styleguide
+### TypeScript and validation
 
-All JavaScript must adhere to [JavaScript Standard Style](https://standardjs.com/).
+Use Node.js 26 and Yarn 4.19.0. Run the [development checks](../readme.md#development) before submitting changes. Run `yarn lint` to format the library with Prettier. Pull requests also build the examples and install the packed library in a clean consumer directory.
+
+## Dependency updates
+
+Dependabot checks the root and all three example projects weekly. It groups routine npm patches and minor updates together, batches major upgrades separately and groups GitHub Actions upgrades. The routine PR limits are two for npm and one for Actions. Security updates have separate groups. Each project has its own Yarn lockfile. Run `yarn install --immutable` in each affected directory to check the committed lockfiles.
+
+## Publishing a release
+
+### One-time setup
+
+Configure a GitHub Actions trusted publisher in the npm settings for `@optum/openid-client-server`. Enter owner `Optum`, repository `openid-client-server` and workflow filename `npm-publish.yml`. Leave the environment blank to match the workflow. Grant staging only, with direct publishing and dist-tag management disabled. Enable two-factor authentication (2FA) on the approving maintainer's npm account.
+
+Select **Require two-factor authentication and disallow tokens** in the package publishing settings. Once trusted staging works, revoke the previous publishing token and remove the repository's `NPM_TOKEN` secret. The workflow uses GitHub OIDC. See [npm trusted publishers](https://docs.npmjs.com/trusted-publishers/).
+
+### Each release
+
+1. Merge the reviewed version change and migration notes. Test authentication with the target providers and confirm the version in `package.json`.
+2. Publish a stable GitHub release against the reviewed commit using the exact tag `v<version>`, for example `v2.0.0`. Drafts and prereleases do not stage a package.
+3. Check the [release workflow](workflows/npm-publish.yml). It verifies the tag, tests the code, builds the examples and installs the tarball in a clean directory. The staging job submits that same artifact with `npm stage publish`.
+4. On npm, open **Staged Packages** and verify the package name, version and contents against the reviewed artifact. Approve with 2FA to make the package public. For CLI approval, run `npm stage approve <stage-id>`. Reject an unexpected artifact and investigate before retrying. See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
+5. Run `npm view @optum/openid-client-server dist-tags --registry=https://registry.npmjs.org` and confirm that `latest` points to the approved version.
 
 ## Resources
 

@@ -1,186 +1,132 @@
-<p>
-    <h2 align="center">openid-client-server</h2>
-</p>
+# @optum/openid-client-server
 
-<p align="center">
-    An OpenId Relying Party (RP, Client) application server.
-</p>
+A Node.js HTTP server for OpenID Connect (OIDC) and OAuth 2.0 authorization code flow. It manages browser sessions, protects application routes, and forwards authenticated requests to configured APIs.
 
-<p align="center">
-    <a href="https://openid.net/">
-        <img src=".github/assets/oidc-client-server.svg" title="openid" width="100%" />
-    </a>
-</p>
+**Version 2 requires Node.js 22.12 or later.** Existing applications should start with [Upgrading from 1.x](#upgrading-from-1x).
 
-<p align="center">
-    A Node.js application server for OAuth and OpenID Connect authorization code flow. It manages browser sessions and forwards authenticated requests to configured API endpoints.
-</p>
+## Quick start
 
-<p align="center">
-    <a href="https://www.typescriptlang.org/">
-        <img src="https://badgen.net/badge/icon/typescript?icon=typescript&label" title="Built with TypeScript" />
-    </a>
-    <a href="https://github.com/xojs/xo">
-        <img src="https://img.shields.io/badge/code_style-XO-5ed9c7.svg" title="XO code style" />
-    </a>
-</p>
+Install the package in your application.
 
-## Install
-
-with npm
-
-```console
-$ npm install @optum/openid-client-server
+```sh
+npm install @optum/openid-client-server@2
 ```
 
-with yarn
+Register `http://localhost:8080/openid/callback` as a redirect URI for a web application at your identity provider. Create a local `.env` file with your provider's values. Generate a signing key with `openssl rand -hex 32`. Keep the file outside the public directory and out of version control.
 
-```console
-$ yarn add @optum/openid-client-server
+```dotenv
+OPENID_CLIENT_ID=your-client-id
+OPENID_CLIENT_SECRET=your-client-secret
+OPENID_SESSION_KEYS=replace-with-generated-key
+OPENID_REDIRECT_URIS=http://localhost:8080/openid/callback
+OPENID_DISCOVERY_ENDPOINT=https://issuer.example.com
+OPENID_SCOPE=openid profile email
+OPENID_SECURED_PATHS=/account
 ```
 
-## Usage
+Save this example as `server.mjs`.
 
-### Options
-
-The `resolveOptions` function will leverage environmental variables to auto-build all options with defaults. It can be required in the server setup module via `import {resolveOptions} from '@optum/openid-client-server`.
-
-> For more info see the [.env.example](.env.example) file
-
-### clientServer
-
-Use the `clientServer` function to create a `http` server with an integrated [openid-client](https://www.npmjs.com/package/openid-client) and all features in [@optum/openid-client-server](https://www.npmjs.com/package/@optum/openid-client-server).
-
-> With a Promise
-
-```ts
-import {IncomingMessage, ServerResponse} from 'http'
+```js
 import {clientServer} from '@optum/openid-client-server'
 
-import handle from 'serve-handler'
-
-const port = parseInt(process.env.NEXT_SERVER_PORT ?? '8080', 10)
-
-const serveHandler = async (
-    req: IncomingMessage,
-    res: ServerResponse
-): Promise<void> => {
-    await handle(req, res, {
-        public: 'public',
-        directoryListing: false,
-        headers: [
-            {
-                source: '**/*.*',
-                headers: [
-                    {
-                        key: 'Cache-Control',
-                        value: 'max-age=0'
-                    }
-                ]
-            }
-        ]
-    })
-}
-
-clientServer({
-    contentHandler: serveHandler
-})
-    .then(server =>
-        server.listen(port, () => {
-            console.log(`> Ready on http://localhost:${port}`)
-        })
-    )
-    .catch(() => {
-        console.log('Static content server failed to start')
-    })
-```
-
-> With a Async Await
-
-```ts
-import {IncomingMessage, ServerResponse} from 'http'
-import {clientServer} from '@optum/openid-client-server'
-
-import handle from 'serve-handler'
-
-const port = parseInt(process.env.NEXT_SERVER_PORT ?? '8080', 10)
-
-;(async (): Promise<void> => {
-    try {
-        const serveHandler = async (
-            req: IncomingMessage,
-            res: ServerResponse
-        ): Promise<void> => {
-            await handle(req, res, {
-                public: 'public',
-                directoryListing: false,
-                headers: [
-                    {
-                        source: '**/*.*',
-                        headers: [
-                            {
-                                key: 'Cache-Control',
-                                value: 'max-age=0'
-                            }
-                        ]
-                    }
-                ]
-            })
+const server = await clientServer({
+    async contentHandler(req, res, url) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        switch (url.pathname) {
+            case '/':
+                return res.end('<a href="/account">My account</a>')
+            case '/account':
+                return res.end(`
+                    <a href="/openid/userinfo">View profile</a>
+                    <form method="post" action="/openid/signout">
+                        <button type="submit">Sign out</button>
+                    </form>
+                `)
+            case '/openid-error':
+                res.statusCode = 401
+                return res.end('Sign-in failed. <a href="/">Try again</a>')
+            default:
+                res.statusCode = 404
+                res.end('Page not found')
         }
-
-        const server = await clientServer({contentHandler: serveHandler})
-
-        server.listen(port, () => {
-            console.log(`> Ready on http://localhost:${port}`)
-        })
-    } catch {
-        console.log('Static content server failed to start')
     }
-})()
+})
+
+server.listen(8080)
 ```
 
-> For a [Next.js](https://nextjs.org/) example, see: [examples/nextjs](./examples/nextjs) file
+Run `node --env-file=.env server.mjs` and open [the local application](http://localhost:8080). Select **My account** to sign in. After the provider returns you to the application, select **View profile** to see the profile JSON. Use **Sign out** to end the local session.
+
+The server reads the process environment by default. To customize it, call `resolveOptions()`, edit the returned options and pass them as `coreOptions` to `clientServer()`. Supply `waitOn` to wait for framework initialization and `sessionStore` to use shared storage. The application owns the content handler and the error page.
+
+See the [environment template](.env.example), [Microsoft Entra ID configuration](.github/azure.env.md) and [GitHub OAuth configuration](.github/github.env.md). Runnable examples cover [static HTML](examples/static/readme.md), [GitHub OAuth](examples/static-gh/readme.md) and [Next.js](examples/nextjs/readme.md).
 
 ## Upgrading from 1.x
 
-Register the first `OPENID_REDIRECT_URIS` value with the provider and set its path to `OPENID_CALLBACK_PATH`. Its origin is the public application origin. Use HTTPS in production, including when TLS terminates at a reverse proxy. HTTPS callback configuration marks the session cookies Secure. Generate random session signing keys and keep them outside the public directory.
+Version 2 changes the runtime, authentication flow, HTTP behavior and exported session-store interface. Plan for users to sign in again when you deploy.
 
-Login uses authorization code flow and S256 PKCE by default. Use an explicit `openid` scope for OIDC. OAuth-only profiles come from the configured HTTPS profile endpoint and must contain a stable `sub` or `id`. Opaque access tokens are supported. Providers using implicit or hybrid flow need a code-flow client registration. The server supports public clients and client secret authentication using Basic or POST.
+### Runtime and identity provider
 
-Submit logout using a same-origin HTML form with `method="post"`. The logout endpoint operates on the signed browser session only. Provider-initiated logout is unsupported. Browser requests that modify a proxied resource also require a matching Origin header.
+- Upgrade application hosts, containers and CI to Node.js 22.12 or later. The package uses `openid-client` 6 and still supports CommonJS consumers.
+- Register an authorization code client. Migrate implicit and hybrid registrations to `code`. S256 PKCE is enabled by default. Client authentication supports `client_secret_basic` (default with a secret), `client_secret_post` and `none` (default for public clients). Review any encrypted response, signed or encrypted request object, or certificate-bound token settings before upgrading.
+- Set the first `OPENID_REDIRECT_URIS` entry to the public callback URL. Its path must match `OPENID_CALLBACK_PATH` exactly. Omit credentials, query and fragment. The origin determines allowed browser origins and return destinations. Use HTTPS in production, including behind a TLS terminator. An HTTPS callback marks the session cookie Secure.
+- For OIDC, configure the HTTPS issuer or its standard discovery URL. Include the exact scope `openid` when specifying scopes. The default scope with discovery is `openid`. The provider must advertise a JWKS URI. The profile endpoint returns the provider's subject-checked UserInfo response when available, otherwise validated ID token claims. Check which fields your UI consumes.
+- For OAuth-only providers with explicit endpoints, set `ENABLE_OAUTH2=true`, supply all three HTTPS endpoints and omit `openid` from the scope. The profile must contain a stable `sub` or `id`. The server accepts opaque bearer access tokens and fetches the profile from the provider.
 
-Configure protected pages by complete path segment. Built-in endpoints match the whole path. The server accepts unescaped ASCII path segments and rejects ambiguous paths before handing them to the application. Query values can use percent encoding. HTML and Next.js page-data aliases share the page's access check. Register any additional aliases introduced by application rewrites in `OPENID_SECURED_PATHS`.
+### Browser routes
 
-Each proxy path needs one upstream. Configure upstreams that accept the same access-token audience and scopes as the registered client. Any supplied per-route option needs one boolean per path. Proxy requests forward Accept, Accept-Language and Content-Type plus the selected bearer token. The default uses the access token. Enable `OPENID_PROXY_USE_ID_TOKEN` only for an upstream acting as the same relying party. `OPENID_PROXY_EXCLUDE_ORIGIN_HEADERS` suppresses the three browser headers. Cookies are always excluded in both directions. The proxy returns 502 for upstream redirects. Each exchange allows 8 MiB of request data, 32 MiB of response data and 30 seconds. A response interrupted after headers are sent ends with a closed stream.
+| Default route | Method | Behavior |
+| --- | --- | --- |
+| `/openid/signin` | GET | Starts login. An optional `returnTo` selects a same-origin destination. |
+| `/openid/callback` | GET | Registered provider callback. The browser runs JavaScript to continue on the application origin. |
+| `/openid/process-callback` | GET | Consumes the login transaction and rotates the session ID on success. |
+| `/openid/userinfo` | GET | Returns profile JSON or 401. |
+| `/openid/signout` | POST | Ends the signed browser session and redirects to `OPENID_SIGNED_OUT_PAGE`, defaulting to `/`. |
 
-Existing sessions must sign in again. The default in-process store allows 10,000 sessions, 30 minutes idle time and eight hours absolute lifetime. Login transactions expire after five minutes. For multi-instance deployments, implement the exported `SessionStore` against shared storage. Return isolated snapshots. Generate a fresh random ID on creation and rotation, and a new revision on every replacement. Compare the previous revision and expiry, replace the entire record and invalidate the old ID on rotation in one atomic operation. Return `undefined` when the record expired, changed or was deleted. Enforce idle and absolute deadlines and a storage capacity. Drain old application instances or use a fresh store namespace when upgrading.
+Replace logout links with the POST form in the quick start. Logout requires an `Origin` header matching the public callback origin. Provider-initiated logout via `session_state` is unsupported. The application must serve the error page, which defaults to `/openid-error`.
 
-## Background
+Route matching ignores case and a trailing slash. Built-in routes match the whole path. Protected and proxy routes match complete segments, so `/api` covers `/api/orders` and excludes `/api-v2`. The server rejects percent-encoded paths, repeated slashes and segments ending in a dot. Query values may be percent encoded. HTML and Next.js page-data aliases share the page's access check. Include additional application rewrites in `OPENID_SECURED_PATHS`.
 
-The original goal of this module was to provide as easy way to implement OpenID flows with [Next.js](https://nextjs.org/) applications via a [custom Next.js](https://nextjs.org/docs/advanced-features/custom-server) server. There were issues leveraging frameworks like [Koa.js](https://koajs.com/) for "easy wins" in session management and out-of-the-box middleware, so tides turned to using Node's core [`http`](https://nodejs.org/api/http.html) module. The result ended up working for any Web UI that could be served by Node.js, so here we are.
+### Proxy configuration
+
+```dotenv
+OPENID_PROXY_PATHS=/api,/reports
+OPENID_PROXY_HOSTS=https://api.example.com/v1,https://reports.example.com
+OPENID_PROXY_EXCLUDE_ORIGIN_HEADERS=false,true
+```
+
+The longest matching route wins. With these settings, `/api/orders?limit=10` maps to `https://api.example.com/v1/orders?limit=10`. Supply one host and one value for each enabled option per route, in the same order. Separate values with commas and omit spaces.
+
+- Choose upstreams that accept the access token's audience and scopes. The default is the access token. Use `OPENID_PROXY_USE_ID_TOKEN=true` only for an upstream acting as the same relying party. A missing selected token returns 401.
+- The proxy forwards only `Accept`, `Accept-Language` and `Content-Type` from the browser. `OPENID_PROXY_EXCLUDE_ORIGIN_HEADERS=true` suppresses all three. Cookies are always excluded in both directions, including when the legacy `OPENID_PROXY_EXCLUDE_COOKIE` flag is false.
+- POST, PUT, PATCH and DELETE require a matching `Origin`. GET, HEAD and OPTIONS accept requests without bodies.
+- Upstream redirects return 502. The proxy streams up to 8 MiB per request and 32 MiB per response, with a 30-second deadline. If a limit is reached after headers have been sent, the stream closes.
+
+### Session stores and rollout
+
+The default `MemorySessionStore` holds up to 10,000 sessions per process. Sessions expire after 30 minutes of inactivity or eight hours total. Login transactions expire after five minutes. Restarting the process clears in-memory sessions.
+
+For multiple instances, use shared storage and the same signing keys on each instance. Drain 1.x instances or use a fresh store namespace before switching traffic. Replace the old `set` and `getByPair` methods with the following [SessionStore contract](src/session.ts).
+
+| Method | Required behavior |
+| --- | --- |
+| `create(data)` | Store a complete record with a random ID, creation time and fresh revision. Return a snapshot. |
+| `get(id)` | Return an isolated snapshot of a live record or `undefined`. Enforce idle and absolute expiry. |
+| `replace(previous, data, rotate?)` | Atomically check expiry and revision, replace all data and issue a new revision. On rotation, issue a fresh ID and creation time and invalidate the old ID in the same operation. Return the new snapshot or `undefined` if the record changed, expired or disappeared. |
+| `destroy(id)` and `clear()` | Delete one session or all sessions respectively. A delayed replacement must never recreate a deleted record. |
+
+Before rollout, exercise login, profile retrieval, refresh, account switching, proxy requests and logout against your provider. Verify that the old cookie loses access after a successful account switch.
 
 ## Development
 
-### Environment
+Use Node.js 26 and Yarn 4.19.0 for repository development. Run these commands from the repository root.
 
-<p>
-  <ul>
-    <li>
-        The server requires Node.js 22.12 or later. Development and release automation use Node.js 26 LTS.
-    </li>
-    <li>
-        The repository uses Yarn 4.19.0.
-        <pre>$ npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable</pre>
-    </li>
-  </ul>
-</p>
+```sh
+npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable
+npm run type-check
+npm test
+npm run build
+npm pack --dry-run
+```
 
-### Editors
-
-**VS Code**
-
--   [Prettier - Code Formatter](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
-
-**IntelliJ**
-
--   [Prettier](https://www.jetbrains.com/help/idea/prettier.html)
+See [Contributing](.github/CONTRIBUTING.md) for dependency updates and the staged release process.
