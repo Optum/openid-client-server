@@ -1,12 +1,6 @@
 name: Node.js Package
 
 on:
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing stable release tag to retry (e.g. v1.2.0)
-        required: true
-        type: string
   pull_request:
   release:
     types: [published]
@@ -21,27 +15,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
-      - name: Verify staging retry
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          test "$GITHUB_REF" = refs/heads/master
-          test "$RELEASE_TAG" = "v$(node -p 'require("./package.json").version')"
-          test "$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
-          git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- src yarn.lock tsconfig.json .yarnrc.yml
-          git show "refs/tags/$RELEASE_TAG:package.json" > "$RUNNER_TEMP/release.json"
-          node -e '
-            const tagged = require(process.env.RUNNER_TEMP + "/release.json")
-            const current = require("./package.json")
-            tagged.repository = current.repository
-            require("node:assert/strict").deepEqual(current, tagged)
-          '
       - name: Check release version
         if: github.event_name == 'release'
         run: |
@@ -80,16 +56,14 @@ jobs:
           "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --ignoreConfig --noEmit --strict --module nodenext --target es2022 --types node consumer.ts
           node -e "require('node:assert/strict').equal(typeof require('@optum/openid-client-server').clientServer, 'function')"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'release'
         with:
           name: npm-package
           path: '*.tgz'
           if-no-files-found: error
 
   stage-npm:
-    if: >-
-      (github.event_name == 'release' && !github.event.release.prerelease) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    if: github.event_name == 'release' && !github.event.release.prerelease
     needs: build
     runs-on: ubuntu-latest
     permissions:
