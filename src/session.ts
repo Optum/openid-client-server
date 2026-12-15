@@ -10,14 +10,14 @@ export type SessionMemCache = Record<string, unknown | any> &
 export type Session = {
     sessionId: string
     createdAt: number
-    csrfString: string | undefined
-    nonce?: string
-    codeVerifier: string | undefined
-    tokenSet: TokenSet | undefined
-    userInfo: UserinfoResponse | undefined
-    sessionState: string | undefined
-    fromUrl: string | undefined
-    securedPathFromUrl: string | undefined
+    csrfString: string | null | undefined
+    nonce?: string | null
+    codeVerifier: string | null | undefined
+    tokenSet: TokenSet | null | undefined
+    userInfo: UserinfoResponse | null | undefined
+    sessionState: string | null | undefined
+    fromUrl: string | null | undefined
+    securedPathFromUrl: string | null | undefined
 } & Json
 
 export type SessionStore = {

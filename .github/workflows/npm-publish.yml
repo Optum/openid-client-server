@@ -39,6 +39,11 @@ jobs:
           mkdir "$RUNNER_TEMP/consumer"
           npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts ./*.tgz
           cd "$RUNNER_TEMP/consumer"
+          cat > consumer.ts <<'EOF'
+          import {clientServer, MemorySessionStore} from '@optum/openid-client-server'
+          void clientServer({sessionStore: new MemorySessionStore()})
+          EOF
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsc" --ignoreConfig --noEmit --strict --module nodenext --target es2022 --types node consumer.ts
           node -e "require('node:assert/strict').equal(typeof require('@optum/openid-client-server').clientServer, 'function')"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'release'

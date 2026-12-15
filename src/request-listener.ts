@@ -39,7 +39,7 @@ export const RequestListenerEvents = {
     ERROR: 'error'
 }
 
-export const RequestListenerEventEmitter = new EventEmitter()
+export const RequestListenerEventEmitter: EventEmitter = new EventEmitter()
 
 export type ContentHandler = (
     request: IncomingMessage,
