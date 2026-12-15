@@ -1,4 +1,9 @@
-import type {GetPublicKeyOrSecret, Secret, VerifyCallback} from 'jsonwebtoken'
+import type {
+    GetPublicKeyOrSecret,
+    Secret,
+    SigningKeyCallback,
+    VerifyCallback
+} from 'jsonwebtoken'
 import sinon, {stubInterface} from 'ts-sinon'
 
 import type jwksClient from 'jwks-rsa'
@@ -25,9 +30,9 @@ const jwtVerifyStub = sinon
 
                 const getKey = secretOrPublicKey as GetPublicKeyOrSecret
 
-                const signingKeyCallback = (
-                    error: any,
-                    signingKey?: Secret
+                const signingKeyCallback: SigningKeyCallback = (
+                    error,
+                    signingKey
                 ): void => {
                     if (error) {
                         throw error

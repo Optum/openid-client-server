@@ -263,7 +263,7 @@ export const executeRequest = async (
             ctx.res
         )
     } catch (error) {
-        ctx.log.error('Error sending proxy request', error)
+        ctx.log.error({err: error}, 'Error sending proxy request')
         sendJsonResponse(
             defaultErrorResponseStatusCode,
             DefaultErrorResponse,

@@ -127,7 +127,7 @@ export const userInfoMiddleware = (
             return ctx
         } catch (error) {
             ctx.done = true
-            ctx.log.error('error retrieving userinfo', error)
+            ctx.log.error({err: error}, 'error retrieving userinfo')
             sendJsonResponse(
                 accessDeniedStatusCode,
                 AccessDeniedErrorResponse,
