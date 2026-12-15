@@ -91,6 +91,10 @@ Select **Require two-factor authentication and disallow tokens** in the package 
 4. On npm, open **Staged Packages** and verify the package name, version and contents against the reviewed artifact. Approve with 2FA to make the package public. For CLI approval, run `npm stage approve <stage-id>`. Reject an unexpected artifact and investigate before retrying. See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
 5. Run `npm view @optum/openid-client-server dist-tags --registry=https://registry.npmjs.org` and confirm that `latest` points to the approved version.
 
+### Retrying staging after a repository metadata correction
+
+After merging the correction, open **Actions → Node.js Package → Run workflow**. Select `master` and enter the existing stable release tag. The retry compares the library source, build configuration, lockfile and package fields other than `repository` with the tag. Provenance points to the corrected commit on `master`. Review the staged package and approve with 2FA as usual.
+
 ## Resources
 
 - [How to Contribute to Open Source](https://opensource.guide/how-to-contribute/)
