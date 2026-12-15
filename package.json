@@ -65,7 +65,7 @@
         "rimraf": "^6.1.4",
         "ts-node": "^10.9.2",
         "ts-sinon": "^1.0.25",
-        "typescript": "^7.0.2"
+        "typescript": "^5.9.3"
     },
     "husky": {
         "hooks": {
