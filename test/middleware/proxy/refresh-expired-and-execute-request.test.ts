@@ -87,7 +87,7 @@ test('proxyMiddlware should refresh token when expired and execute request', asy
     t.true(testCtx.done)
     t.true(expiredStub.calledOnce)
     t.true(storeSetStub.calledOnce)
-    t.true(storeGetStub.calledOnce)
+    t.true(storeGetStub.calledTwice)
     t.true(executeRequestStub.calledOnce)
     t.is(executeRequestStub.args[0][0].token, testAccessToken)
     t.is(executeRequestStub.args[0][0].excludeCookie, testExcludeCookie)

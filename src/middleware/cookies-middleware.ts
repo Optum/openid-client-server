@@ -25,7 +25,7 @@ export const cookiesMiddleware = (
             }
         } catch (error) {
             ctx.done = true
-            ctx.log.error(error)
+            ctx.log.error('Unable to initialize session')
             redirectResponse(
                 `${errorPagePath}?${qsOfErrorResponse(DefaultErrorResponse)}`,
                 ctx.res

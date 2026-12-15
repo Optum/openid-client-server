@@ -28,7 +28,7 @@ test('createRequestListener should skip remaining if ctx is done', async t => {
     const sessionStore = new MemorySessionStore()
     const requestMock = new Request()
     const resMock = new Response()
-    const testUrl = 'http://unit-test.test/resource'
+    const testUrl = '/resource'
     requestMock.url = testUrl
 
     // create test openid middleware

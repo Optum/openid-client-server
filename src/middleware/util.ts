@@ -32,6 +32,8 @@ export const redirectResponse = (
     location: string,
     res: ServerResponse
 ): void => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
     res.writeHead(302, {
         Location: location
     })
@@ -84,9 +86,9 @@ export const pathsMatch = (
     pathname: string
 ): boolean => {
     if (url.pathname) {
-        return url.pathname
-            .toLowerCase()
-            .startsWith(pathname.trim().toLowerCase())
+        const route = pathname.trim().toLowerCase().replace(/\/$/, '')
+        const path = url.pathname.toLowerCase()
+        return path === route || path.startsWith(route + '/')
     }
 
     return false
@@ -117,11 +119,11 @@ export const createUserInfoFromJwtService = (
                         error: Error | null,
                         key: jwksClient.SigningKey | undefined
                     ): void => {
-                        const _key = key
-                        const signingKey =
-                            _key?.getPublicKey() ||
-                            (_key as jwksClient.RsaSigningKey).rsaPublicKey
-                        callback(error, signingKey)
+                        if (error || !key) {
+                            callback(error ?? new Error('Missing signing key'))
+                            return
+                        }
+                        callback(null, key.getPublicKey())
                     }
                 )
             }
@@ -146,19 +148,29 @@ export const createUserInfoFromJwtService = (
     }
 })
 
-export const parseBody = async (request: IncomingMessage): Promise<string> => {
-    return new Promise(resolve => {
-        let body = ''
+class BodyTooLarge extends Error {}
 
-        request.on('data', (chunk: string) => {
-            body += chunk
+const readBody = (request: IncomingMessage, limit: number): Promise<Buffer> =>
+    new Promise((resolve, reject) => {
+        const chunks: Buffer[] = []
+        let bytes = 0
+        request.on('error', reject)
+        request.on('aborted', () => reject(new Error('Request aborted')))
+        request.on('data', (chunk: Buffer) => {
+            if (bytes > limit) return
+            bytes += chunk.length
+            if (bytes > limit) {
+                chunks.length = 0
+                reject(new BodyTooLarge())
+                return
+            }
+            chunks.push(chunk)
         })
-
-        request.on('end', () => {
-            resolve(body)
-        })
+        request.on('end', () => resolve(Buffer.concat(chunks)))
     })
-}
+
+export const parseBody = async (request: IncomingMessage): Promise<string> =>
+    (await readBody(request, 32 * 1024 * 1024)).toString()
 
 export const withBreaker = (
     mw: OpenIdClientMiddleware,
@@ -193,12 +205,13 @@ export const withBreaker = (
     }
 }
 
+export const localPath = (path: string): string =>
+    /^\/(?![\/\\])/.test(path) && !/[\x00-\x1f]/.test(path) ? path : '/'
+
 export const pathFromReferer = (referer: string): string => {
     const refererUrl = new URL(referer)
 
-    return `${refererUrl.pathname}${
-        refererUrl.search ? `${refererUrl.search}` : ''
-    }`
+    return localPath(refererUrl.pathname + refererUrl.search)
 }
 
 export const executeRequest = async (
@@ -214,23 +227,28 @@ export const executeRequest = async (
         method
     } = executeParameters
     const {headers} = ctx.req
-    let body = ''
-    const normalizedMethod = method.trim().toLowerCase()
+    let body: Buffer | undefined
+    let normalizedMethod = method.trim().toLowerCase()
     const includeBody =
         normalizedMethod === 'post' ||
         normalizedMethod === 'put' ||
         normalizedMethod === 'patch' ||
         normalizedMethod === 'delete'
 
-    if (includeBody) {
-        body = await parseBody(ctx.req)
-    }
-
-    let requestHeaders = clone(headers)
-
-    if (excludeOriginHeaders) {
-        requestHeaders = {}
-    }
+    const requestHeaders = excludeOriginHeaders ? {} : clone(headers)
+    const transportHeaders = [
+        'connection',
+        'keep-alive',
+        'transfer-encoding',
+        'upgrade',
+        'te',
+        'trailer',
+        'proxy-authorization',
+        'proxy-authenticate',
+        'content-length',
+        'expect'
+    ]
+    for (const header of transportHeaders) delete requestHeaders[header]
 
     requestHeaders.authorization = `Bearer ${token}`
 
@@ -239,7 +257,12 @@ export const executeRequest = async (
     }
 
     try {
-        const requestUrl = new URL(host)
+        if (includeBody)
+            body = await readBody(
+                ctx.req,
+                executeParameters.maxRequestBytes ?? 32 * 1024 * 1024
+            )
+        let requestUrl = new URL(host)
         const requestPath = (ctx.url.pathname ?? '').slice(pathname.length)
         if (requestPath) {
             const basePath = requestUrl.pathname.replace(/\/$/, '')
@@ -248,22 +271,66 @@ export const executeRequest = async (
         requestUrl.search = ctx.url.search ?? requestUrl.search
         requestHeaders.host = requestUrl.host
 
-        ctx.log.debug(`fetching ${requestUrl.href}`)
-
-        const response = await fetch(requestUrl.href, {
-            method: normalizedMethod,
-            headers: requestHeaders as Headers,
-            body: includeBody ? body : undefined
-        })
-
-        sendResponse(
-            response.status,
-            response.headers,
-            await response.text(),
-            ctx.res
-        )
+        const signal = AbortSignal.timeout(executeParameters.timeoutMs ?? 30000)
+        for (let redirects = 0; ; redirects++) {
+            const response = await fetch(requestUrl.href, {
+                method: normalizedMethod,
+                headers: requestHeaders as Headers,
+                body:
+                    includeBody && normalizedMethod !== 'get'
+                        ? body
+                        : undefined,
+                redirect: 'manual',
+                compress: false,
+                size: executeParameters.maxResponseBytes ?? 64 * 1024 * 1024,
+                signal
+            })
+            const location = response.headers.get('location')
+            if (
+                location &&
+                [301, 302, 303, 307, 308].includes(response.status)
+            ) {
+                response.body
+                    .on('error', () =>
+                        ctx.log.debug('Redirect body ended early')
+                    )
+                    .resume()
+                const next = new URL(location, requestUrl)
+                if (
+                    redirects >= 20 ||
+                    next.origin !== requestUrl.origin ||
+                    next.username ||
+                    next.password
+                ) {
+                    showResponse(502, 'Bad Gateway', ctx.res)
+                    return
+                }
+                if (
+                    response.status === 303 ||
+                    ([301, 302].includes(response.status) &&
+                        normalizedMethod === 'post')
+                ) {
+                    normalizedMethod = 'get'
+                }
+                requestUrl = next
+                continue
+            }
+            for (const header of transportHeaders)
+                response.headers.delete(header)
+            sendResponse(
+                response.status,
+                response.headers,
+                await response.buffer(),
+                ctx.res
+            )
+            return
+        }
     } catch (error) {
-        ctx.log.error('Error sending proxy request', error)
+        if (error instanceof BodyTooLarge) {
+            showResponse(413, 'Payload Too Large', ctx.res)
+            return
+        }
+        ctx.log.error('Error sending proxy request')
         sendJsonResponse(
             defaultErrorResponseStatusCode,
             DefaultErrorResponse,

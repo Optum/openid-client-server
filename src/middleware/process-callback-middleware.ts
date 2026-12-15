@@ -1,9 +1,10 @@
+import {ensureCookies} from '../cookies'
 import type {Client} from 'openid-client'
 import {DefaultErrorResponse, qsOfErrorResponse} from '../status'
 import type {Context} from '../context'
 import type {Options} from '../options'
 import type {SessionStore} from '../session'
-import {pathsMatch, redirectResponse} from './util'
+import {localPath, pathsMatch, redirectResponse} from './util'
 import type {OpenIdClientMiddleware} from './types'
 
 export const processCallbackMiddleware = (
@@ -26,7 +27,7 @@ export const processCallbackMiddleware = (
                     throw new Error('invalid session')
                 }
 
-                const {csrfString, codeVerifier} = session
+                const {csrfString, codeVerifier, nonce} = session
 
                 if (!csrfString) {
                     throw new Error('invalid session')
@@ -36,16 +37,13 @@ export const processCallbackMiddleware = (
                     ctx.log.debug('processing callback with code_verifier')
                 }
 
-                // redirectUrl needs to be retrieved before clearing session props
-                // to support memory stores
-                // Consideration: look at using ramda for default memory store to avoid side effects
                 const redirectUrl =
                     session.securedPathFromUrl ?? session.fromUrl ?? '/'
 
                 const callbackParameters = client.callbackParams(ctx.req)
 
                 await sessionStore.set(ctx.sessionId, {
-                    sessionState: callbackParameters.session_state ?? null,
+                    nonce: null,
                     securedPathFromUrl: null,
                     fromUrl: null,
                     csrfString: null,
@@ -57,14 +55,20 @@ export const processCallbackMiddleware = (
                     : undefined
 
                 if (
-                    options.clientServerOptions.scope &&
-                    !options.clientServerOptions.scope.includes('openid')
+                    options.clientServerOptions.enableOauth2 ||
+                    (options.clientServerOptions.scope &&
+                        !options.clientServerOptions.scope
+                            .split(/\s+/)
+                            .includes('openid'))
                 ) {
                     ctx.tokenSet = await client.oauthCallback(
                         redirectUri,
                         callbackParameters,
                         {
                             state: csrfString,
+                            response_type:
+                                options.clientMetadata.response_types?.[0] ??
+                                'code',
                             code_verifier: codeVerifier ?? undefined
                         }
                     )
@@ -73,23 +77,38 @@ export const processCallbackMiddleware = (
                         redirectUri,
                         callbackParameters,
                         {
+                            nonce: nonce ?? undefined,
                             state: csrfString,
+                            response_type:
+                                options.clientMetadata.response_types?.[0] ??
+                                'code',
                             code_verifier: codeVerifier ?? undefined
                         }
                     )
                 }
 
+                const previousId = ctx.sessionId
+                if (!(await sessionStore.get(previousId)))
+                    throw new Error('Session ended')
+                await sessionStore.destroy(previousId)
+                ctx.sessionId = ensureCookies(
+                    ctx.req,
+                    ctx.res,
+                    options.sessionOptions,
+                    true
+                )
                 await sessionStore.set(ctx.sessionId, {
-                    tokenSet: ctx.tokenSet
+                    tokenSet: ctx.tokenSet,
+                    sessionState: callbackParameters.session_state ?? null
                 })
 
-                redirectResponse(redirectUrl, ctx.res)
+                redirectResponse(localPath(redirectUrl), ctx.res)
                 ctx.done = true
                 return ctx
             }
         } catch (error) {
             ctx.done = true
-            ctx.log.error(error, ctx.url.href)
+            ctx.log.error('Unable to complete sign-in')
             redirectResponse(
                 `${errorPagePath}?${qsOfErrorResponse(DefaultErrorResponse)}`,
                 ctx.res

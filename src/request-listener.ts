@@ -13,13 +13,33 @@ import type {SessionStore} from './session'
 import {createMiddleware} from './middleware'
 import {securePathCheckMiddleware} from './middleware/secure-path-check-middleware'
 
+const validPath = (url: string): boolean => {
+    const path = url.split('?', 1)[0]
+    if (
+        !path.startsWith('/') ||
+        path.includes('\\') ||
+        path.includes('//') ||
+        /%2f/i.test(path)
+    )
+        return false
+    try {
+        const decoded = decodeURIComponent(path)
+        return (
+            !/[\\\x00-\x1f\x7f]/.test(decoded) &&
+            !decoded.split('/').some(part => part === '.' || part === '..')
+        )
+    } catch {
+        return false
+    }
+}
+
 export const RequestListenerEvents = {
     STARTED: 'started',
     COMPLETED: 'completed',
     ERROR: 'error'
 }
 
-export const RequestListenerEventEmitter = new EventEmitter()
+export const RequestListenerEventEmitter: EventEmitter = new EventEmitter()
 
 export type ContentHandler = (
     request: IncomingMessage,
@@ -38,13 +58,9 @@ export const createRequestListener = async (
     } = options
     let issuer: Issuer<Client>
 
-    const emitEvent = (eventName: string, action?: any): void => {
+    const emitEvent = (eventName: string): void => {
         if (emitEvents) {
             RequestListenerEventEmitter.emit(eventName)
-        }
-
-        if (action) {
-            action()
         }
     }
 
@@ -94,10 +110,28 @@ export const createRequestListener = async (
         }`
     )
 
+    const fail = (res: ServerResponse) => {
+        log.error('Request failed')
+        if (!res.headersSent) res.writeHead(500)
+        if (!res.writableEnded) res.end()
+        if (
+            RequestListenerEventEmitter.listenerCount(
+                RequestListenerEvents.ERROR
+            )
+        ) {
+            emitEvent(RequestListenerEvents.ERROR)
+        }
+    }
+
     /* eslint-disable promise/prefer-await-to-then */
     return (request: IncomingMessage, res: ServerResponse): void => {
         emitEvent(RequestListenerEvents.STARTED)
         if (request.url) {
+            if (!validPath(request.url)) {
+                res.writeHead(400).end()
+                emitEvent(RequestListenerEvents.COMPLETED)
+                return
+            }
             const parsedUrl = parse(request.url, true)
 
             middleware(createContext(request, res, parsedUrl, log))
@@ -116,7 +150,7 @@ export const createRequestListener = async (
                                 log.debug(
                                     `invoking requestHandler with parsedQuery pathname ${String(
                                         parsedUrl.pathname
-                                    )} for session ${String(ctx.sessionId)}`
+                                    )}`
                                 )
                                 await requestHandler(request, res, parsedUrl)
                                 emitEvent(RequestListenerEvents.COMPLETED)
@@ -127,21 +161,14 @@ export const createRequestListener = async (
                                 emitEvent(RequestListenerEvents.COMPLETED)
                             }
                         } catch (error) {
-                            log.error(error)
-                            emitEvent(RequestListenerEvents.ERROR)
+                            fail(res)
                         }
                     } else {
-                        log.debug(
-                            "Context indicates 'not done' and no request handler was provided"
-                        )
+                        res.writeHead(404).end()
                         emitEvent(RequestListenerEvents.COMPLETED)
                     }
                 })
-                .catch(error => {
-                    emitEvent(RequestListenerEvents.ERROR, () => {
-                        log.error(error)
-                    })
-                })
+                .catch(() => fail(res))
         } else if (requestHandler) {
             log.debug('req url not defined. invoking requestHandler')
             requestHandler(request, res)
@@ -151,11 +178,7 @@ export const createRequestListener = async (
                 .then(() => {
                     emitEvent(RequestListenerEvents.COMPLETED)
                 })
-                .catch(error => {
-                    emitEvent(RequestListenerEvents.ERROR, () => {
-                        log.error(error)
-                    })
-                })
+                .catch(() => fail(res))
         } else {
             log.debug('req url & requestHandler not defined')
             emitEvent(RequestListenerEvents.COMPLETED)

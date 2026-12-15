@@ -4,13 +4,10 @@ export type BasicType = string | number | boolean
 
 export type BasicTypeArray = BasicType[]
 
-// @ts-ignore
-export type JsonPropType = BasicType | Date | Json | JsonArray
+export type JsonPropType = BasicType | Date | Json | JsonArray | null
 
 export type OpenIdType = TokenSet | UserinfoResponse
 
-// @ts-ignore
-export type Json = Record<string, JsonPropType | OpenIdType | undefined>
+export type Json = {[key: string]: JsonPropType | OpenIdType | undefined}
 
-export type JsonArray = Record<string, unknown> &
-    Array<JsonPropType | OpenIdType | undefined>
+export type JsonArray = Array<JsonPropType | OpenIdType | undefined>

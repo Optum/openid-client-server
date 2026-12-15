@@ -39,7 +39,7 @@ test('createRequestListener should call secure path check mw if not done', async
     const sessionStore = new MemorySessionStore()
     const requestMock = new Request()
     const resMock = new Response()
-    const testUrl = 'http://unit-test.test/resource'
+    const testUrl = '/resource'
     requestMock.url = testUrl
 
     // create test openid middleware

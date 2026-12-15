@@ -33,9 +33,13 @@ export type SessionOptions = {
     sessionName: string
     sessionKeys: string[]
     sameSite: boolean
+    secure?: boolean
 }
 
 export type ProxyOptions = {
+    maxRequestBytes?: number
+    maxResponseBytes?: number
+    timeoutMs?: number
     proxyPaths: string[]
     proxyHosts: string[]
     excludeCookie: boolean[]
@@ -242,6 +246,13 @@ const sessionOptionsEnvMapItems: EnvMapItem[] = [
         required: false
     },
     {
+        propKey: 'secure',
+        envKey: 'OPENID_SESSION_SECURE',
+        defaultValue: false,
+        required: false,
+        skipIfNotRequired: true
+    },
+    {
         propKey: 'sameSite',
         envKey: 'OPENID_SESSION_SAME_SITE',
         defaultValue: true,
@@ -354,6 +365,24 @@ const clientServerOptionsEnvMapItems: EnvMapItem[] = [
 ]
 
 const proxyOptionsEnvMapItems: EnvMapItem[] = [
+    {
+        propKey: 'maxRequestBytes',
+        envKey: 'OPENID_PROXY_MAX_REQUEST_BYTES',
+        defaultValue: 32 * 1024 * 1024,
+        required: false
+    },
+    {
+        propKey: 'maxResponseBytes',
+        envKey: 'OPENID_PROXY_MAX_RESPONSE_BYTES',
+        defaultValue: 64 * 1024 * 1024,
+        required: false
+    },
+    {
+        propKey: 'timeoutMs',
+        envKey: 'OPENID_PROXY_TIMEOUT_MS',
+        defaultValue: 30000,
+        required: false
+    },
     {
         propKey: 'proxyPaths',
         envKey: 'OPENID_PROXY_PATHS',

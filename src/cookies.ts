@@ -7,14 +7,18 @@ import type {SessionOptions} from './options'
 export const ensureCookies = (
     request: IncomingMessage,
     res: ServerResponse,
-    {sessionName, sessionKeys, sameSite}: SessionOptions
+    {sessionName, sessionKeys, sameSite, secure}: SessionOptions,
+    renew = false
 ): string => {
-    if (!sessionKeys || sessionKeys.length === 0) {
+    if (!sessionKeys?.length || sessionKeys.some(key => !key.trim())) {
         throw new Error('sessionKeys are required')
     }
 
-    const cookies = new Cookies(request, res, {keys: sessionKeys})
-    let sessionId = cookies.get(sessionName, {signed: true})
+    const cookies = new Cookies(request, res, {
+        keys: sessionKeys,
+        secure: secure || undefined
+    })
+    let sessionId = renew ? undefined : cookies.get(sessionName, {signed: true})
 
     if (!sessionId) {
         sessionId = crs({length: 128})
@@ -44,9 +48,9 @@ export const getSessionId = (
 export const clearCookies = (
     request: IncomingMessage,
     res: ServerResponse,
-    {sessionName, sameSite}: SessionOptions
+    {sessionName, sameSite, secure}: SessionOptions
 ): void => {
-    const cookies = new Cookies(request, res)
+    const cookies = new Cookies(request, res, {secure: secure || undefined})
     cookies.set(sessionName, '', {
         sameSite,
         httpOnly: true,

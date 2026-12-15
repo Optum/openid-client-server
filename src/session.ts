@@ -10,13 +10,14 @@ export type SessionMemCache = Record<string, unknown | any> &
 export type Session = {
     sessionId: string
     createdAt: number
-    csrfString: string | undefined
-    codeVerifier: string | undefined
-    tokenSet: TokenSet | undefined
-    userInfo: UserinfoResponse | undefined
-    sessionState: string | undefined
-    fromUrl: string | undefined
-    securedPathFromUrl: string | undefined
+    csrfString: string | null | undefined
+    nonce?: string | null
+    codeVerifier: string | null | undefined
+    tokenSet: TokenSet | null | undefined
+    userInfo: UserinfoResponse | null | undefined
+    sessionState: string | null | undefined
+    fromUrl: string | null | undefined
+    securedPathFromUrl: string | null | undefined
 } & Json
 
 export type SessionStore = {
@@ -29,6 +30,7 @@ export type SessionStore = {
 
 export class MemorySessionStore implements SessionStore {
     cache: SessionMemCache
+    private nextSweep = 0
 
     constructor() {
         this.cache = new Map<string, Session>()
@@ -56,6 +58,14 @@ export class MemorySessionStore implements SessionStore {
     }
 
     async set(sessionId: string, sessionPatch: Json): Promise<void> {
+        const now = Date.now()
+        if (now >= this.nextSweep) {
+            this.nextSweep = now + 60000
+            for (const [id, entry] of this.cache) {
+                if (!entry.tokenSet && now - entry.createdAt > 30 * 60000)
+                    this.cache.delete(id)
+            }
+        }
         let session = await this.get(sessionId)
 
         if (!session) {

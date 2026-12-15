@@ -19,7 +19,7 @@ const getRedirectPage = (
             verifying...
             <script>
                 window.addEventListener("load", () => {
-                    window.location.href = '${processPathName}?${redirectQsParameters}'
+                    window.location.replace(${JSON.stringify(`${processPathName}?${redirectQsParameters}`).replace(/</g, '\\u003c')})
                 })
             </script>
         </body>
@@ -41,6 +41,9 @@ export const callbackMiddleware = (
 
                 const redirectQsParameters = qs.stringify(callbackParameters)
 
+                ctx.res.setHeader('Cache-Control', 'no-store')
+                ctx.res.setHeader('Referrer-Policy', 'no-referrer')
+                ctx.res.setHeader('Content-Type', 'text/html; charset=utf-8')
                 showResponse(
                     200,
                     getRedirectPage(processPathName, redirectQsParameters),
@@ -52,7 +55,7 @@ export const callbackMiddleware = (
             }
         } catch (error) {
             ctx.done = true
-            ctx.log.error(error, ctx.url.href)
+            ctx.log.error('Unable to read callback')
             redirectResponse(
                 `${errorPagePath}?${qsOfErrorResponse(DefaultErrorResponse)}`,
                 ctx.res

@@ -24,8 +24,14 @@ export const signInMiddleware = (
                 }
 
                 const state = crs({
-                    length: 16
+                    length: 32
                 })
+                const scope = options.clientServerOptions.scope
+                const nonce =
+                    !options.clientServerOptions.enableOauth2 &&
+                    (!scope || scope.split(/\s+/).includes('openid'))
+                        ? generators.nonce()
+                        : undefined
                 let authUrl
                 let codeVerifier: string | undefined = undefined
 
@@ -33,23 +39,21 @@ export const signInMiddleware = (
                     ctx.log.debug('building authUrl with code_verifier')
                     codeVerifier = generators.codeVerifier()
 
-                    ctx.log.debug(
-                        `codeVerifier value when building auth url ${codeVerifier}`
-                    )
-
                     const code_challenge =
                         generators.codeChallenge(codeVerifier)
 
                     authUrl = client.authorizationUrl({
                         state,
-                        scope: options.clientServerOptions.scope,
+                        scope,
+                        nonce,
                         code_challenge,
                         code_challenge_method: 'S256'
                     })
                 } else {
                     authUrl = client.authorizationUrl({
                         state,
-                        scope: options.clientServerOptions.scope
+                        scope,
+                        nonce
                     })
                 }
 
@@ -62,6 +66,7 @@ export const signInMiddleware = (
                 await sessionStore.set(ctx.sessionId, {
                     codeVerifier,
                     csrfString: state,
+                    nonce,
                     fromUrl
                 })
 
@@ -71,7 +76,7 @@ export const signInMiddleware = (
             }
         } catch (error) {
             ctx.done = true
-            ctx.log.error(error)
+            ctx.log.error('Unable to start sign-in')
             redirectResponse(
                 `${errorPagePath}?${qsOfErrorResponse(DefaultErrorResponse)}`,
                 ctx.res
