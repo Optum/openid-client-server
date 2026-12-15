@@ -4,6 +4,9 @@ on:
   release:
     types: [created]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,7 +15,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
-      - run: npx --yes yarn@1.22.22 install --frozen-lockfile
+      - run: npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable
       - run: npm test
       - run: npm run type-check
 
@@ -25,7 +28,7 @@ jobs:
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org/
-      - run: npx --yes yarn@1.22.22 install --frozen-lockfile
+      - run: npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable
       - run: npm run build
       - run: npm publish
         env:
