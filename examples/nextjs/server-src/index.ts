@@ -18,7 +18,6 @@ clientServer({
             console.log(`> Ready on http://localhost:${port}`)
         })
     )
-    .catch(error => {
+    .catch(() => {
         console.log('Next server failed to start')
-        console.error(error)
     })

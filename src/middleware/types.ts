@@ -1,7 +1,7 @@
 import type {Client} from 'openid-client'
 import type {Context} from '../context'
 import type {Json} from '../json'
-import type {Options} from '../options'
+import type {Options, ProxyOptions} from '../options'
 import type {SessionStore} from '../session'
 
 export type UserInfoFromJwtService = {
@@ -19,7 +19,12 @@ export type UserInfoParams = {
     userInfoFromJwtService: UserInfoFromJwtService
 }
 
-export type ProxyParams = {
+type ProxyLimits = Pick<
+    ProxyOptions,
+    'maxRequestBytes' | 'maxResponseBytes' | 'timeoutMs'
+>
+
+export type ProxyParams = ProxyLimits & {
     host: string
     pathname: string
     excludeCookie: boolean
@@ -29,7 +34,7 @@ export type ProxyParams = {
     client: Client
 }
 
-export type ExecuteProxyRequestParams = {
+export type ExecuteProxyRequestParams = ProxyLimits & {
     token: string
     excludeCookie: boolean
     excludeOriginHeaders: boolean

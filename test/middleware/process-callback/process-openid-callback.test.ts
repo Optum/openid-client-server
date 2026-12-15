@@ -1,4 +1,4 @@
-import type {IncomingMessage, ServerResponse} from 'http'
+import {Request, Response} from 'mock-http'
 import type {UrlWithParsedQuery} from 'url'
 import type {Client, TokenSet} from 'openid-client'
 import sinon, {stubInterface} from 'ts-sinon'
@@ -52,8 +52,8 @@ test('processCallbackMiddleware should process openid callback and redirect to f
         sessionStore
     )
 
-    const requestStub = stubInterface<IncomingMessage>()
-    const resStub = stubInterface<ServerResponse>()
+    const requestStub = new Request()
+    const resStub = new Response()
     const urlStub = stubInterface<UrlWithParsedQuery>()
     const loggerStub = stubInterface<Logger>()
     urlStub.pathname = processCallbackPath
@@ -63,7 +63,9 @@ test('processCallbackMiddleware should process openid callback and redirect to f
 
     ctx = await processCallback(ctx)
 
-    const testSession = await sessionStore.get(testSessionId)
+    t.not(ctx.sessionId, testSessionId)
+    t.is(await sessionStore.get(testSessionId), undefined)
+    const testSession = await sessionStore.get(String(ctx.sessionId))
 
     t.true(ctx.done)
     t.true(clientStub.callbackParams.calledOnce)

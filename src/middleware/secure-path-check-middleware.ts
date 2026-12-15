@@ -1,3 +1,4 @@
+import {refreshSession} from './refresh'
 import type {Client} from 'openid-client'
 import {AccessDeniedErrorResponse, qsOfErrorResponse} from '../status'
 import type {Context} from '../context'
@@ -53,10 +54,12 @@ export const securePathCheckMiddleware = (
                 )
 
                 if (session.tokenSet.refresh_token) {
-                    ctx.tokenSet = await client.refresh(session.tokenSet)
-                    await sessionStore.set(ctx.sessionId, {
-                        tokenSet: ctx.tokenSet
-                    })
+                    ctx.tokenSet = await refreshSession(
+                        sessionStore,
+                        ctx.sessionId,
+                        client,
+                        session.tokenSet
+                    )
                     ctx.log.debug('secure path refreshed token')
                     return true
                 }
@@ -64,10 +67,13 @@ export const securePathCheckMiddleware = (
 
             for (const securedPath of securedPaths) {
                 // if unauthenticated request is accessing a secure path
+                const path = String(parsedUrl.pathname)
                 if (
-                    String(parsedUrl.pathname)
-                        .toLowerCase()
-                        .startsWith(securedPath.toLowerCase())
+                    [path, decodeURIComponent(path)].some(value =>
+                        value
+                            .toLowerCase()
+                            .startsWith(securedPath.toLowerCase())
+                    )
                 ) {
                     ctx.log.debug(
                         `Request to access secure path ${securedPath} detected. Redirecting to signin path`

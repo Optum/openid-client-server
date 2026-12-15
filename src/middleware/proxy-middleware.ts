@@ -1,3 +1,4 @@
+import {refreshSession} from './refresh'
 import {AccessDeniedErrorResponse} from '../status'
 import type {Context} from '../context'
 import type {OpenIdClientMiddleware, ProxyParams} from './types'
@@ -12,6 +13,9 @@ export const proxyMiddleware = (
         excludeCookie,
         excludeOriginHeaders,
         useIdToken,
+        maxRequestBytes,
+        maxResponseBytes,
+        timeoutMs,
         sessionStore,
         client
     } = proxyParameters
@@ -47,12 +51,12 @@ export const proxyMiddleware = (
                 ctx.log.debug('token is expired')
 
                 if (session.tokenSet.refresh_token) {
-                    const tokenSet = await client.refresh(session.tokenSet)
-
-                    ctx.log.debug('refreshed token')
-
-                    await sessionStore.set(ctx.sessionId, {tokenSet})
-                    session.tokenSet = tokenSet
+                    session.tokenSet = await refreshSession(
+                        sessionStore,
+                        ctx.sessionId,
+                        client,
+                        session.tokenSet
+                    )
                 } else {
                     sendJsonResponse(
                         accessDeniedStatusCode,
@@ -87,6 +91,9 @@ export const proxyMiddleware = (
                 host,
                 pathname: proxyPath,
                 ctx,
+                maxRequestBytes,
+                maxResponseBytes,
+                timeoutMs,
                 method: String(ctx.req.method)
             })
 

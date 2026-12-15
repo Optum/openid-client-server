@@ -25,6 +25,21 @@
     </a>
 </p>
 
+## Upgrading from 1.1.5 to 1.2.0
+
+Use Node.js 22.12.0 or later. Existing GET sign-out links, the two-step callback, OAuth profiles, merged OpenID profile claims, proxy header options and the five session-store methods remain available.
+
+This release uses [openid-client 5.7.1](https://github.com/panva/openid-client/tree/v5.7.1) to retain the class-based client and token set interfaces. [Upstream maintenance](https://github.com/panva/openid-client#supported-versions) is limited to 6.x. Test your provider configuration before deployment, especially if you use custom client metadata or persist token sets. Use authorization code flow with PKCE where supported.
+
+### Deployment checklist
+
+- Use HTTPS and independent, randomly generated session keys. Set `OPENID_SESSION_SECURE=true` when TLS terminates at a reverse proxy. Keep SameSite enabled for GET sign-out.
+- Sign-in issues a fresh session ID. Custom stores must persist the nonce along with the other sign-in fields. The default store removes anonymous sessions older than 30 minutes during periodic checks on writes. Coordinate refresh and logout across processes if you run multiple instances.
+- The UserInfo subject must match the ID token subject before merging claims. A sign-out request supplying `session_state` must match the current session.
+- Match each proxy path to one HTTP or HTTPS URL. Omit optional flag lists or supply one value per path. Set `OPENID_PROXY_EXCLUDE_COOKIE=true` for each upstream that does not need browser cookies. The proxy follows redirects within the configured origin only.
+- Proxy defaults are 32 MiB per request, 64 MiB per response and 30 seconds per upstream operation including redirects. Adjust `OPENID_PROXY_MAX_REQUEST_BYTES`, `OPENID_PROXY_MAX_RESPONSE_BYTES` and `OPENID_PROXY_TIMEOUT_MS` for larger transfers.
+- Use paths with ordinary separators. Encoded spaces and query values work. Duplicate separators, encoded slashes, dot segments and malformed path encodings return HTTP 400.
+
 ## Install
 
 with npm
@@ -43,7 +58,7 @@ $ yarn add @optum/openid-client-server
 
 ### Options
 
-The `resolveOptions` function will leverage environmental variables to auto-build all options with defaults. It can be required in the server setup module via `import {resolveOptions} from '@optum/openid-client-server`.
+The `resolveOptions` function will leverage environmental variables to auto-build all options with defaults. It can be required in the server setup module via `import {resolveOptions} from '@optum/openid-client-server'`.
 
 > For more info see the [.env.example](.env.example) file
 
@@ -65,7 +80,9 @@ const serveHandler = async (
     req: IncomingMessage,
     res: ServerResponse
 ): Promise<void> => {
-    handle(req, res, {
+    await handle(req, res, {
+        public: 'public',
+        directoryListing: false,
         headers: [
             {
                 source: '**/*.*',
@@ -88,9 +105,8 @@ clientServer({
             console.log(`> Ready on http://localhost:${port}`)
         })
     )
-    .catch(error => {
+    .catch(() => {
         console.log('Static content server failed to start')
-        console.error(error)
     })
 ```
 
@@ -110,7 +126,9 @@ const port = parseInt(process.env.NEXT_SERVER_PORT ?? '8080', 10)
             req: IncomingMessage,
             res: ServerResponse
         ): Promise<void> => {
-            handle(req, res, {
+            await handle(req, res, {
+                public: 'public',
+                directoryListing: false,
                 headers: [
                     {
                         source: '**/*.*',
@@ -130,9 +148,8 @@ const port = parseInt(process.env.NEXT_SERVER_PORT ?? '8080', 10)
         server.listen(port, () => {
             console.log(`> Ready on http://localhost:${port}`)
         })
-    } catch (error) {
+    } catch {
         console.log('Static content server failed to start')
-        console.error(error)
     }
 })()
 ```
@@ -150,14 +167,16 @@ The original goal of this module was to provide as easy way to implement OpenID 
 <p>
   <ul>
     <li>
-        The server requires Node.js 22 or later. Development and release automation use Node.js 26 LTS.
+        The server requires Node.js 22.12.0 or later. Development and release automation use Node.js 26 LTS.
     </li>
     <li>
-        The repository uses Yarn Classic 1.22.22.
-        <pre>$ npx --yes yarn@1.22.22 install --frozen-lockfile</pre>
+        The repository uses Yarn 4.19.0.
+        <pre>$ npx --yes @yarnpkg/cli-dist@4.19.0 install --immutable</pre>
     </li>
   </ul>
 </p>
+
+Run `npm run type-check`, `npm test` and `npm run build`. See the [release instructions](.github/CONTRIBUTING.md#publishing-a-release) for staged npm approval.
 
 ### Editors
 

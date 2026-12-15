@@ -27,7 +27,7 @@ const jwtVerifyStub = sinon
 
                 const signingKeyCallback = (
                     error: any,
-                    signingKey?: Secret
+                    signingKey?: unknown
                 ): void => {
                     if (error) {
                         throw error

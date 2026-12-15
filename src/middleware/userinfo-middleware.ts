@@ -1,3 +1,4 @@
+import {refreshSession} from './refresh'
 import {AccessDeniedErrorResponse} from '../status'
 import type {Context} from '../context'
 import type {OpenIdClientMiddleware, UserInfoParams} from './types'
@@ -17,13 +18,14 @@ export const userInfoMiddleware = (
         } = userInfoParameters
         try {
             if (pathsMatch(ctx.url, pathname)) {
+                ctx.done = true
+                ctx.res.setHeader('Cache-Control', 'no-store')
                 if (!ctx.sessionId) {
                     sendJsonResponse(
                         accessDeniedStatusCode,
                         AccessDeniedErrorResponse,
                         ctx.res
                     )
-                    ctx.done = true
                     return ctx
                 }
 
@@ -35,7 +37,6 @@ export const userInfoMiddleware = (
                         AccessDeniedErrorResponse,
                         ctx.res
                     )
-                    ctx.done = true
                     return ctx
                 }
 
@@ -43,23 +44,19 @@ export const userInfoMiddleware = (
                     ctx.log.debug('token is expired')
 
                     if (session.tokenSet.refresh_token) {
-                        const tokenSet = await client.refresh(session.tokenSet)
-
-                        ctx.log.debug('refreshed token')
-
-                        await sessionStore.set(ctx.sessionId, {
-                            tokenSet,
-                            // clear cached userinfo on token refresh
-                            userInfo: null
-                        })
-                        session.tokenSet = tokenSet
+                        session.tokenSet = await refreshSession(
+                            sessionStore,
+                            ctx.sessionId,
+                            client,
+                            session.tokenSet
+                        )
+                        session.userInfo = undefined
                     } else {
                         sendJsonResponse(
                             accessDeniedStatusCode,
                             AccessDeniedErrorResponse,
                             ctx.res
                         )
-                        ctx.done = true
                         return ctx
                     }
                 }
@@ -69,7 +66,6 @@ export const userInfoMiddleware = (
                         'userinfo returning via userInfo object in session'
                     )
                     sendJsonResponse(200, session.userInfo, ctx.res)
-                    ctx.done = true
                     return ctx
                 }
 
@@ -81,13 +77,14 @@ export const userInfoMiddleware = (
                     await sessionStore.set(ctx.sessionId, {userInfo})
 
                     sendJsonResponse(200, userInfo, ctx.res)
-                    ctx.done = true
                     return ctx
                 }
 
                 if (
                     options.clientServerOptions.scope &&
-                    !options.clientServerOptions.scope.includes('openid') &&
+                    !options.clientServerOptions.scope
+                        .split(/\s+/)
+                        .includes('openid') &&
                     !options.clientServerOptions.enableOauth2
                 ) {
                     ctx.log.trace(
@@ -100,7 +97,6 @@ export const userInfoMiddleware = (
                     await sessionStore.set(ctx.sessionId, {userInfo})
 
                     sendJsonResponse(200, userInfo, ctx.res)
-                    ctx.done = true
                     return ctx
                 }
 
@@ -115,7 +111,10 @@ export const userInfoMiddleware = (
                     String(session.tokenSet.id_token)
                 )
 
-                const mergedUserInfo = Object.assign(userInfo, additionalInfo)
+                if (!userInfo.sub || userInfo.sub !== additionalInfo.sub) {
+                    throw new Error('Unexpected profile subject')
+                }
+                const mergedUserInfo = {...userInfo, ...additionalInfo}
 
                 await sessionStore.set(ctx.sessionId, {
                     userInfo: mergedUserInfo
@@ -127,7 +126,7 @@ export const userInfoMiddleware = (
             return ctx
         } catch (error) {
             ctx.done = true
-            ctx.log.error('error retrieving userinfo', error)
+            ctx.log.error('error retrieving userinfo')
             sendJsonResponse(
                 accessDeniedStatusCode,
                 AccessDeniedErrorResponse,

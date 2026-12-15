@@ -42,6 +42,7 @@ export const createMiddleware = (
         jwksClient({
             cache: true,
             cacheMaxEntries: 5,
+            rateLimit: true,
             cacheMaxAge: ms('8hr'),
             jwksUri: String(issuerMetadata.jwks_uri)
         }),
@@ -110,54 +111,55 @@ export const createMiddleware = (
 
     const proxyMiddlewares: OpenIdClientMiddleware[] = []
 
-    if (proxyOptions.proxyPaths.length === proxyOptions.proxyHosts.length) {
-        let excludeCookie = false
-        let excludeOriginHeaders = false
-        let useIdToken = false
-        const includeCookieFlag = proxyOptions.excludeCookie
-            ? proxyOptions.proxyPaths.length ===
-              proxyOptions.excludeCookie.length
-            : false
-        const includeOriginHeadersFlag = proxyOptions.excludeOriginHeaders
-            ? proxyOptions.proxyPaths.length ===
-              proxyOptions.excludeOriginHeaders.length
-            : false
-        const includeUseIdTokenFlag = proxyOptions.excludeCookie
-            ? proxyOptions.proxyPaths.length ===
-              proxyOptions.excludeCookie.length
-            : false
-        for (let i = 0; i < proxyOptions.proxyPaths.length; i++) {
-            const proxyHost = proxyOptions.proxyHosts[i]
-            const proxyPath = proxyOptions.proxyPaths[i]
-
-            if (includeCookieFlag) {
-                excludeCookie = proxyOptions.excludeCookie[i]
-            }
-
-            if (includeOriginHeadersFlag) {
-                excludeOriginHeaders = proxyOptions.excludeOriginHeaders[i]
-            }
-
-            if (includeUseIdTokenFlag) {
-                useIdToken = proxyOptions.useIdToken[i]
-            }
-
-            proxyMiddlewares.push(
-                withBreaker(
-                    proxyMiddleware({
-                        host: proxyHost,
-                        pathname: proxyPath,
-                        excludeCookie,
-                        excludeOriginHeaders,
-                        useIdToken,
-                        sessionStore,
-                        client
-                    }),
-                    options,
-                    `proxyMiddleware ${proxyPath}:${proxyHost}`
-                )
-            )
+    const {maxRequestBytes, maxResponseBytes, timeoutMs} = proxyOptions
+    for (const limit of [maxRequestBytes, maxResponseBytes, timeoutMs]) {
+        if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))
+            throw new Error('Expected a positive integer proxy limit')
+    }
+    if (proxyOptions.proxyPaths.length !== proxyOptions.proxyHosts.length) {
+        throw new Error('Each proxy path requires a host')
+    }
+    for (const flags of [
+        proxyOptions.excludeCookie,
+        proxyOptions.excludeOriginHeaders,
+        proxyOptions.useIdToken
+    ]) {
+        if (flags?.length && flags.length !== proxyOptions.proxyPaths.length) {
+            throw new Error('Provide one flag per proxy path')
         }
+    }
+    for (const [i, proxyPath] of proxyOptions.proxyPaths.entries()) {
+        const proxyHost = proxyOptions.proxyHosts[i]
+        const target = new URL(proxyHost)
+        if (
+            !proxyPath.trim().startsWith('/') ||
+            !['http:', 'https:'].includes(target.protocol) ||
+            target.username ||
+            target.password
+        )
+            throw new Error('Invalid proxy configuration')
+        const excludeCookie = proxyOptions.excludeCookie?.[i] ?? false
+        const excludeOriginHeaders =
+            proxyOptions.excludeOriginHeaders?.[i] ?? false
+        const useIdToken = proxyOptions.useIdToken?.[i] ?? false
+        proxyMiddlewares.push(
+            withBreaker(
+                proxyMiddleware({
+                    host: proxyHost,
+                    maxRequestBytes,
+                    maxResponseBytes,
+                    timeoutMs,
+                    pathname: proxyPath,
+                    excludeCookie,
+                    excludeOriginHeaders,
+                    useIdToken,
+                    sessionStore,
+                    client
+                }),
+                options,
+                `proxyMiddleware ${proxyPath}:${proxyHost}`
+            )
+        )
     }
 
     if (proxyMiddlewares.length > 0) {
